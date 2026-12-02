@@ -70,6 +70,9 @@ manifest), so the work is layout and input.
   used to turn it into Back, which left the app).
 - Enter in Quick add (hardware keyboard), in the payee rename field and in
   the rule condition dialog submits.
+- The labels painted into the bar and line charts (amounts, months,
+  category names) are in the app's font, Inter. They named no font and
+  fell back to the phone's (Roboto).
 
 ### Not done
 
@@ -79,9 +82,18 @@ manifest), so the work is layout and input.
   (`StatefulShellRoute` with `navigatorContainerBuilder`, available in the
   pinned go_router 17.5).
 - **iOS** (not shipped in v1): iPhone Duo and iPad were not looked at.
-- **Store screenshots** for foldables and tablets.
+- Store screenshots for a desktop window (the app is not offered on Chromebooks) and for iPhone Duo.
 - Tier 1 (tabletop posture, multi-instance) and content zoom.
 - A second column on wide windows for Home, Budget or Reports.
+
+### Store screenshots for foldables and tablets
+
+Made 2026-12-02, in `../StoreScreenshotKit/examples/ledgerzero/out_large/` (not in this repository, like the
+phone set): `fold/` (one 1:1 at 2160 x 2160, three 4:3 at 2400 x 1800, the outer screen at 1080 x 1728),
+`tablet7/` (five at 1920 x 1080) and `tablet10/` (five at 2560 x 1440). English, dark theme, the phone
+set's "Night ledger" look and captions. `test/tool/store_shots_test.dart` draws the demo app at each window
+size (no device); `render_large.py` in the kit adds captions, frames and the status bar and checks every file
+against the store's rules. To redo them after a UI change, see [TESTING.md](TESTING.md).
 
 ### What was verified, and how
 

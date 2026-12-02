@@ -85,11 +85,30 @@ flutter test test/tool/adaptive_shots_test.dart --update-goldens \
   # also: SHOTS_THEME=dark, SHOTS_RATIO=2
 ```
 
-It prints the exceptions (overflows) it met per screen. Chart labels and
-one symbol in the user guide come out as boxes: they use the platform's
-fallback font, which tests do not have. There is no status bar. Rendering
-the phone size on two commits and comparing the files shows whether a
-change is visible on a phone.
+It prints the exceptions (overflows) it met per screen. One symbol in the
+user guide comes out as a box: the app's font lacks it and tests have no
+fallback font. There is no status bar. Rendering the phone size on two
+commits and comparing the files shows whether a change is visible on a
+phone.
+
+`test/tool/store_shots_test.dart` is the same idea for the large-screen
+store screenshots: the dark theme at three pixels per dp, 24 dp left free
+for a status bar, the five screens of the set at 802 x 802, 1024 x 768,
+960 x 600 and 1280 x 800, and two phone-shaped captures for the foldable's
+outer screen. Both scripts start the app through
+`test/tool/demo_app_harness.dart`.
+
+```bash
+K=../StoreScreenshotKit/examples/ledgerzero
+flutter test test/tool/store_shots_test.dart --update-goldens \
+  --dart-define=SHOTS_OUT=$(cd $K && pwd)/raw_large
+(cd $K && python3 render_large.py)     # writes out_large/ and checks sizes
+```
+
+Text that the app paints itself (`TextPainter` in the charts) must name
+the app's font (`AppTextStyles.fontFamily`): painted text inherits no
+style, and without a family it is drawn in the phone's font on a device
+and as boxes here.
 
 What is covered where (main areas):
 

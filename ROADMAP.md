@@ -109,7 +109,7 @@ For Google Play's adaptive quality standard (Tier 3 mandatory for new apps and u
 - [x] Mouse and keyboard: right click and the menu key for the long-press actions, Delete on a transaction, keyboard and mouse reordering, Esc goes back through the unsaved-changes guards and never under the app lock, Ctrl+1 to 5 for the tabs.
 - [x] Tests at phone, landscape, split-screen, foldable and tablet sizes; the real screens rendered at those sizes and looked at.
 - [ ] A run on an Android tablet or foldable (emulator or device), with a hardware keyboard and a mouse: nothing was run on a device.
-- [ ] Foldable and tablet store screenshots (required with the listing from April 2027).
+- [x] Foldable and tablet store screenshots (the foldable set is required with the listing from April 2027): in `../StoreScreenshotKit/examples/ledgerzero/out_large/`, rendered from the demo app without a device. Redo them once the layout has run on a real tablet or foldable and before upload if the UI changed.
 - [ ] List + detail for Accounts on expanded widths (left out of the first pass).
 - [ ] iOS (iPhone Duo, iPad): out of scope while v1 is Android only.
 

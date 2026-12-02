@@ -10,27 +10,11 @@
 // Skipped unless SHOTS_OUT is set, so a plain `flutter test` passes over
 // it. It draws the real widgets with the app's own font and the Material
 // icons. There is no system status bar or navigation bar and no emoji font.
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
-import 'package:ledger_zero/app/app.dart';
-import 'package:ledger_zero/core/config/app_config.dart';
-import 'package:ledger_zero/demo/demo_data.dart';
-import 'package:ledger_zero/demo/demo_mode.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
-import 'package:ledger_zero/presentation/providers/session_provider.dart';
-import 'package:ledger_zero/presentation/router/app_router.dart';
-import 'package:ledger_zero/services/security/app_lock_authenticator.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../helpers/app_directories.dart';
-import '../helpers/real_fonts.dart';
-import '../helpers/security_fakes.dart';
+import 'demo_app_harness.dart';
 
 const _out = String.fromEnvironment('SHOTS_OUT');
 const _sizes = String.fromEnvironment('SHOTS_SIZES');
@@ -77,60 +61,12 @@ const _pages = <String, String>{
   'import_ynab': '/settings/import-ynab',
 };
 
-Future<void> _loadIcons() async {
-  // The icon font ships with the Flutter SDK, not with the app's assets.
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final icons = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  ).readAsBytesSync();
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(Future.value(ByteData.sublistView(icons)))).load();
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('adaptive shots', skip: _out.isEmpty, (tester) async {
     final ratio = double.parse(_ratio);
-    try {
-      AppConfig(environment: AppEnvironment.development, appTitle: 'Test');
-    } catch (_) {
-      // Already initialised in this isolate.
-    }
-    PackageInfo.setMockInitialValues(
-      appName: 'LedgerZero',
-      packageName: 'com.ledgerzero.app.demo',
-      version: '0.1.0',
-      buildNumber: '1',
-      buildSignature: '',
-    );
-    mockAppDirectories();
-    await tester.runAsync(() async {
-      await loadInter();
-      await _loadIcons();
-    });
-    // Real, blurred shadows: tests draw them as solid black outlines.
-    debugDisableShadows = false;
-    // No connectivity plugin in tests: the device is on Wi-Fi.
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('dev.fluttercommunity.plus/connectivity'),
-      (call) async => ['wifi'],
-    );
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('dev.fluttercommunity.plus/connectivity_status'),
-      (call) async => null,
-    );
-
-    Future<void> settle() async {
-      for (var i = 0; i < 40; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-        if (!tester.binding.hasScheduledFrame) {
-          break;
-        }
-      }
-    }
+    Future<void> settle() => settleFrames(tester);
 
     Future<void> window(Size size) async {
       tester.view
@@ -156,26 +92,9 @@ void main() {
     final wanted = _sizes.isEmpty ? _windows.keys.toList() : _sizes.split(',');
     await window(_windows[wanted.first]!);
 
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await prepareDemoPreferences();
-    await prefs.setString('theme_mode', 'ThemeMode.$_theme');
-    final db = demoDatabase();
-    final container = ProviderContainer(
-      overrides: [
-        ...demoOverrides(prefs, db),
-        secureStoreProvider.overrideWithValue(InMemorySecureStore()),
-        appLockAuthenticatorProvider.overrideWithValue(
-          FakeAppLockAuthenticator(),
-        ),
-      ],
-    );
-    await tester.runAsync(() => seedDemoData(container));
-    await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const MyApp()),
-    );
-    await settle();
-
-    final GoRouter router = container.read(routerProvider);
+    final app = await bootDemoApp(tester, theme: _theme);
+    final container = app.container;
+    final router = app.router;
     final accounts = await tester.runAsync(
       () => container.read(accountRepositoryProvider).getAllAccounts(),
     );
@@ -240,13 +159,7 @@ void main() {
       }
     }
 
-    // The in-memory database is not closed: `close()` waits for drift's
-    // stream timers, which only run while the test pumps.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-    container.dispose();
-    await tester.pump(const Duration(minutes: 1));
-    debugDisableShadows = true;
+    await closeDemoApp(tester, app);
     if (problems.isNotEmpty) {
       // Not a failure of the capture: the list of screens to look at first.
       // ignore: avoid_print
