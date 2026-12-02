@@ -22,6 +22,7 @@ import 'package:ledger_zero/presentation/screens/budget/widgets/budget_columns.d
 import 'package:ledger_zero/presentation/screens/budget/widgets/move_money_modal.dart';
 import 'package:ledger_zero/presentation/widgets/common/amount_text.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_text_field.dart';
+import 'package:ledger_zero/presentation/widgets/common/context_menu_keys.dart';
 import 'package:ledger_zero/core/constants/category_icon_resolver.dart';
 import 'package:ledger_zero/core/constants/dimensions.dart';
 import 'package:ledger_zero/app/theme.dart';
@@ -633,106 +634,113 @@ class _BudgetCategoryRowState extends ConsumerState<BudgetCategoryRow> {
       onWillAcceptWithDetails: (details) => details.data > 0,
       onAcceptWithDetails: (details) => _onDragAccept(details.data),
       builder: (context, candidateData, rejectedData) {
-        return InkWell(
-          // The row's sheet: its activity and the quick actions.
-          onTap: _showQuickActions,
-          onLongPress: _showQuickActions,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final contentWidth = constraints.maxWidth - 2 * AppSpacing.md;
-              final columns = BudgetColumns.of(context, fmt, contentWidth);
-              final Widget content;
-              if (!standard) {
-                final nameRow = Row(
-                  children: [
-                    badge,
-                    const SizedBox(width: BudgetColumns.iconGap),
-                    Expanded(child: nameBlock),
-                  ],
-                );
-                // The bar beside the name from 460 dp, else under it.
-                content = contentWidth >= 460
-                    ? Row(
-                        children: [
-                          Expanded(flex: 3, child: nameRow),
-                          const SizedBox(width: BudgetColumns.gap),
-                          Expanded(flex: 6, child: comparisonBar()),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          nameRow,
-                          const SizedBox(height: 8),
-                          comparisonBar(),
-                        ],
-                      );
-              } else {
-                // Fixed columns beside the name; under it (own line) they
-                // may shrink rather than overflow.
-                Widget cell(double width, Widget child) {
-                  final sized = SizedBox(width: width, child: child);
-                  return columns.nameOnOwnLine ? Flexible(child: sized) : sized;
-                }
+        // The row's sheet: its activity and the quick actions. Tap and
+        // long-press open it, and so do a right click and the menu key.
+        return ContextMenuKeys(
+          onMenu: _showQuickActions,
+          child: InkWell(
+            onTap: _showQuickActions,
+            onLongPress: _showQuickActions,
+            onSecondaryTap: _showQuickActions,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final contentWidth = constraints.maxWidth - 2 * AppSpacing.md;
+                final columns = BudgetColumns.of(context, fmt, contentWidth);
+                final Widget content;
+                if (!standard) {
+                  final nameRow = Row(
+                    children: [
+                      badge,
+                      const SizedBox(width: BudgetColumns.iconGap),
+                      Expanded(child: nameBlock),
+                    ],
+                  );
+                  // The bar beside the name from 460 dp, else under it.
+                  content = contentWidth >= 460
+                      ? Row(
+                          children: [
+                            Expanded(flex: 3, child: nameRow),
+                            const SizedBox(width: BudgetColumns.gap),
+                            Expanded(flex: 6, child: comparisonBar()),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            nameRow,
+                            const SizedBox(height: 8),
+                            comparisonBar(),
+                          ],
+                        );
+                } else {
+                  // Fixed columns beside the name; under it (own line) they
+                  // may shrink rather than overflow.
+                  Widget cell(double width, Widget child) {
+                    final sized = SizedBox(width: width, child: child);
+                    return columns.nameOnOwnLine
+                        ? Flexible(child: sized)
+                        : sized;
+                  }
 
-                final amounts = [
-                  cell(columns.budgeted, budgetedCell),
-                  const SizedBox(width: BudgetColumns.gap),
-                  if (columns.activity case final width?) ...[
-                    cell(width, activityCell),
+                  final amounts = [
+                    cell(columns.budgeted, budgetedCell),
                     const SizedBox(width: BudgetColumns.gap),
-                  ],
-                  cell(columns.available, availableCell),
-                ];
-                content = columns.nameOnOwnLine
-                    // Large text on a narrow phone: the name on its own
-                    // line, the amounts under it in their columns.
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Row(
-                              children: [
-                                badge,
-                                const SizedBox(width: BudgetColumns.iconGap),
-                                Expanded(child: nameBlock),
-                              ],
+                    if (columns.activity case final width?) ...[
+                      cell(width, activityCell),
+                      const SizedBox(width: BudgetColumns.gap),
+                    ],
+                    cell(columns.available, availableCell),
+                  ];
+                  content = columns.nameOnOwnLine
+                      // Large text on a narrow phone: the name on its own
+                      // line, the amounts under it in their columns.
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Row(
+                                children: [
+                                  badge,
+                                  const SizedBox(width: BudgetColumns.iconGap),
+                                  Expanded(child: nameBlock),
+                                ],
+                              ),
                             ),
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: amounts,
-                          ),
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          badge,
-                          const SizedBox(width: BudgetColumns.iconGap),
-                          Expanded(child: nameBlock),
-                          const SizedBox(width: BudgetColumns.gap),
-                          ...amounts,
-                        ],
-                      );
-              }
-              return Container(
-                color: candidateData.isNotEmpty
-                    ? scheme.primaryContainer.withValues(alpha: 0.3)
-                    : Colors.transparent,
-                constraints: const BoxConstraints(minHeight: 56),
-                alignment: Alignment.centerLeft,
-                // The budgeted cell is 48 dp tall: with 4 dp above and
-                // below, a standard row is 56 dp.
-                padding: EdgeInsets.symmetric(
-                  vertical: standard ? 4 : AppSpacing.md - 4,
-                  horizontal: AppSpacing.md,
-                ),
-                child: content,
-              );
-            },
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: amounts,
+                            ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            badge,
+                            const SizedBox(width: BudgetColumns.iconGap),
+                            Expanded(child: nameBlock),
+                            const SizedBox(width: BudgetColumns.gap),
+                            ...amounts,
+                          ],
+                        );
+                }
+                return Container(
+                  color: candidateData.isNotEmpty
+                      ? scheme.primaryContainer.withValues(alpha: 0.3)
+                      : Colors.transparent,
+                  constraints: const BoxConstraints(minHeight: 56),
+                  alignment: Alignment.centerLeft,
+                  // The budgeted cell is 48 dp tall: with 4 dp above and
+                  // below, a standard row is 56 dp.
+                  padding: EdgeInsets.symmetric(
+                    vertical: standard ? 4 : AppSpacing.md - 4,
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: content,
+                );
+              },
+            ),
           ),
         );
       },
@@ -798,6 +806,8 @@ class _AssignAmountDialogState extends ConsumerState<_AssignAmountDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
+      // Fits a short window (or one with the keyboard up) by scrolling.
+      scrollable: true,
       title: Text(l10n.assignTo(widget.categoryName)),
       content: AppTextField(
         controller: _controller,

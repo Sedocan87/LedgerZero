@@ -10,6 +10,7 @@ import 'package:ledger_zero/presentation/providers/data_providers.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/core/constants/category_constants.dart';
 import 'package:ledger_zero/core/constants/category_icon_resolver.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_text_field.dart';
 import 'package:uuid/uuid.dart';
 import 'package:ledger_zero/core/utils/logger.dart';
@@ -247,168 +248,178 @@ class _AddEditCategoryScreenState extends ConsumerState<AddEditCategoryScreen> {
               title: l10n.editCategory,
               message: l10n.categoryNotFound,
             )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (isEditing) ...[
-                      Text(
-                        l10n.categoryUsage(_transactionCount),
-                        style: Theme.of(context).textTheme.bodySmall,
+          // A form column of at most kContentMaxWidth, centered; the
+          // gutters scroll too.
+          : ContentWidthBuilder(
+              builder: (context, gutter) => SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 16.0 + gutter,
+                  vertical: 16.0,
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isEditing) ...[
+                        Text(
+                          l10n.categoryUsage(_transactionCount),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      if (_paymentCard case final card?) ...[
+                        Text(
+                          l10n.categoryPaymentLocked(card.name),
+                          key: const Key('category.paymentLocked'),
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      AppTextField(
+                        controller: _nameController,
+                        readOnly: _paymentCard != null,
+                        label: l10n.categoryName,
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return l10n.nameRequired;
+                          }
+                          return null;
+                        },
+                        textInputAction: TextInputAction.next,
                       ),
                       const SizedBox(height: 16),
-                    ],
-                    if (_paymentCard case final card?) ...[
-                      Text(
-                        l10n.categoryPaymentLocked(card.name),
-                        key: const Key('category.paymentLocked'),
-                        style: Theme.of(context).textTheme.bodyMedium,
+                      groupsAsync.when(
+                        data: (groups) {
+                          return DropdownButtonFormField<String>(
+                            key: ValueKey(_selectedGroupId),
+                            initialValue: _selectedGroupId,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: l10n.categoryGroup,
+                              border: const OutlineInputBorder(),
+                            ),
+                            items: groups
+                                .where(
+                                  (group) =>
+                                      // Only payment categories live in the
+                                      // Credit Card Payments group.
+                                      group.id == _selectedGroupId ||
+                                      (group.id == CardPayments.groupId) ==
+                                          (_paymentCard != null),
+                                )
+                                .map((group) {
+                                  return DropdownMenuItem(
+                                    value: group.id,
+                                    child: Text(
+                                      group.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                })
+                                .toList(),
+                            onChanged: _paymentCard != null
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      _selectedGroupId = value;
+                                    });
+                                  },
+                            validator: (value) =>
+                                value == null ? l10n.fieldRequired : null,
+                          );
+                        },
+                        loading: () => const LinearProgressIndicator(),
+                        error: (e, s) => LoadErrorView(
+                          error: e,
+                          stackTrace: s,
+                          compact: true,
+                        ),
                       ),
                       const SizedBox(height: 16),
-                    ],
-                    AppTextField(
-                      controller: _nameController,
-                      readOnly: _paymentCard != null,
-                      label: l10n.categoryName,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return l10n.nameRequired;
-                        }
-                        return null;
-                      },
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
-                    groupsAsync.when(
-                      data: (groups) {
-                        return DropdownButtonFormField<String>(
-                          key: ValueKey(_selectedGroupId),
-                          initialValue: _selectedGroupId,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: l10n.categoryGroup,
-                            border: const OutlineInputBorder(),
-                          ),
-                          items: groups
-                              .where(
-                                (group) =>
-                                    // Only payment categories live in the
-                                    // Credit Card Payments group.
-                                    group.id == _selectedGroupId ||
-                                    (group.id == CardPayments.groupId) ==
-                                        (_paymentCard != null),
-                              )
-                              .map((group) {
-                                return DropdownMenuItem(
-                                  value: group.id,
-                                  child: Text(
-                                    group.name,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              })
-                              .toList(),
-                          onChanged: _paymentCard != null
-                              ? null
-                              : (value) {
-                                  setState(() {
-                                    _selectedGroupId = value;
-                                  });
-                                },
-                          validator: (value) =>
-                              value == null ? l10n.fieldRequired : null,
-                        );
-                      },
-                      loading: () => const LinearProgressIndicator(),
-                      error: (e, s) =>
-                          LoadErrorView(error: e, stackTrace: s, compact: true),
-                    ),
-                    const SizedBox(height: 16),
-                    if (_paymentCard == null)
-                      SwitchListTile(
-                        title: Text(l10n.hideCategory),
-                        value: _isHidden,
-                        onChanged: (val) => setState(() => _isHidden = val),
+                      if (_paymentCard == null)
+                        SwitchListTile(
+                          title: Text(l10n.hideCategory),
+                          value: _isHidden,
+                          onChanged: (val) => setState(() => _isHidden = val),
+                        ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.color,
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.color,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        for (var i = 0; i < categoryColors.length; i++)
-                          Semantics(
-                            button: true,
-                            selected: _selectedColor == categoryColors[i],
-                            label: l10n.colorOption(i + 1),
-                            child: InkResponse(
-                              onTap: () => setState(
-                                () => _selectedColor = categoryColors[i],
-                              ),
-                              radius: 24,
-                              child: SizedBox(
-                                width: 48,
-                                height: 48,
-                                child: Center(
-                                  child: Container(
-                                    width: 32,
-                                    height: 32,
-                                    decoration: BoxDecoration(
-                                      color: Color(categoryColors[i]),
-                                      shape: BoxShape.circle,
-                                      border:
-                                          _selectedColor == categoryColors[i]
-                                          ? Border.all(
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.onSurface,
-                                              width: 2.5,
-                                            )
-                                          : null,
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (var i = 0; i < categoryColors.length; i++)
+                            Semantics(
+                              button: true,
+                              selected: _selectedColor == categoryColors[i],
+                              label: l10n.colorOption(i + 1),
+                              child: InkResponse(
+                                onTap: () => setState(
+                                  () => _selectedColor = categoryColors[i],
+                                ),
+                                radius: 24,
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Center(
+                                    child: Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        color: Color(categoryColors[i]),
+                                        shape: BoxShape.circle,
+                                        border:
+                                            _selectedColor == categoryColors[i]
+                                            ? Border.all(
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
+                                                width: 2.5,
+                                              )
+                                            : null,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.icon,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: categoryIcons.entries.map((entry) {
-                        final isSelected = _selectedIcon == entry.key;
-                        final primary = Theme.of(context).colorScheme.primary;
-                        return IconButton(
-                          icon: Icon(entry.value),
-                          tooltip: '${l10n.icon}: ${entry.key}',
-                          color: isSelected ? primary : null,
-                          onPressed: () =>
-                              setState(() => _selectedIcon = entry.key),
-                          style: isSelected
-                              ? IconButton.styleFrom(
-                                  backgroundColor: primary.withValues(
-                                    alpha: 0.14,
-                                  ),
-                                )
-                              : null,
-                        );
-                      }).toList(),
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.icon,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: categoryIcons.entries.map((entry) {
+                          final isSelected = _selectedIcon == entry.key;
+                          final primary = Theme.of(context).colorScheme.primary;
+                          return IconButton(
+                            icon: Icon(entry.value),
+                            tooltip: '${l10n.icon}: ${entry.key}',
+                            color: isSelected ? primary : null,
+                            onPressed: () =>
+                                setState(() => _selectedIcon = entry.key),
+                            style: isSelected
+                                ? IconButton.styleFrom(
+                                    backgroundColor: primary.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                  )
+                                : null,
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

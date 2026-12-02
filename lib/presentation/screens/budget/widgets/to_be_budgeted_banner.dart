@@ -44,110 +44,118 @@ class ToBeBudgetedBanner extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 4.0, 4.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppLocalizations.of(context)!.toBeBudgeted,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: scheme.onSurfaceVariant,
+      // The income line's ink (hover, focus, splash) is painted on this,
+      // above the block's colour instead of hidden under it.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppLocalizations.of(context)!.toBeBudgeted,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    tbbAsync.when(
-                      skipLoadingOnReload: true,
-                      data: (tbb) {
-                        final color = tbbAmountColor(context, tbb);
-                        final textWidget = FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: AmountText(
-                            tbb,
-                            amountContext: AmountContext.toBeBudgeted,
-                            maxLines: 1,
-                            style: theme.textTheme.headlineMedium?.tabular
-                                .copyWith(color: color),
-                          ),
-                        );
-                        final amountRow = Wrap(
-                          spacing: 10,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (tbb <= 0)
-                              textWidget
-                            else
-                              LongPressDraggable<int>(
-                                data: tbb,
-                                feedback: Material(
-                                  color: Colors.transparent,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: scheme.surfaceContainerHigh,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.full,
+                      const SizedBox(height: 2),
+                      tbbAsync.when(
+                        skipLoadingOnReload: true,
+                        data: (tbb) {
+                          final color = tbbAmountColor(context, tbb);
+                          final textWidget = FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: AmountText(
+                              tbb,
+                              amountContext: AmountContext.toBeBudgeted,
+                              maxLines: 1,
+                              style: theme.textTheme.headlineMedium?.tabular
+                                  .copyWith(color: color),
+                            ),
+                          );
+                          final amountRow = Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (tbb <= 0)
+                                textWidget
+                              else
+                                LongPressDraggable<int>(
+                                  data: tbb,
+                                  feedback: Material(
+                                    color: Colors.transparent,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
                                       ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Colors.black26,
-                                          blurRadius: 8,
-                                          offset: Offset(0, 4),
+                                      decoration: BoxDecoration(
+                                        color: scheme.surfaceContainerHigh,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.full,
                                         ),
-                                      ],
-                                    ),
-                                    child: Text(
-                                      fmt.formatMoney(tbb),
-                                      style: theme.textTheme.titleLarge?.tabular
-                                          .copyWith(color: colors.success),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Colors.black26,
+                                            blurRadius: 8,
+                                            offset: Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        fmt.formatMoney(tbb),
+                                        style: theme
+                                            .textTheme
+                                            .titleLarge
+                                            ?.tabular
+                                            .copyWith(color: colors.success),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                childWhenDragging: Opacity(
-                                  opacity: 0.5,
+                                  childWhenDragging: Opacity(
+                                    opacity: 0.5,
+                                    child: textWidget,
+                                  ),
                                   child: textWidget,
                                 ),
-                                child: textWidget,
-                              ),
-                            TbbStatusChip(tbb: tbb),
-                          ],
-                        );
-                        return amountRow;
-                      },
-                      loading: () => const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                              TbbStatusChip(tbb: tbb),
+                            ],
+                          );
+                          return amountRow;
+                        },
+                        loading: () => const SizedBox(
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        error: (err, stack) => LoadErrorView(
+                          error: err,
+                          stackTrace: stack,
+                          compact: true,
+                        ),
                       ),
-                      error: (err, stack) => LoadErrorView(
-                        error: err,
-                        stackTrace: stack,
-                        compact: true,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const InfoButton(HelpTopic.toBeBudgeted),
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: _IncomeLine(),
-          ),
-        ],
+                const InfoButton(HelpTopic.toBeBudgeted),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: _IncomeLine(),
+            ),
+          ],
+        ),
       ),
     );
   }

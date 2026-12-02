@@ -167,119 +167,123 @@ class _MoveMoneyModalState extends ConsumerState<MoveMoneyModal> {
       ),
       child: categoriesAsync.when(
         data: (groupsWithCategories) {
-          return Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  AppLocalizations.of(context)!.moveMoney,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  // Not the bare id: with the same category picked in
-                  // both fields the two siblings would share a key, which
-                  // breaks the sheet before "must be different" is shown.
-                  key: ValueKey('from:$_fromCategoryId'),
-                  initialValue: _fromCategoryId,
-                  // Long "Group: Category" names ellipsize on phones.
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: AppLocalizations.of(context)!.moveMoneyFrom,
-                    border: const OutlineInputBorder(),
+          // Scrolls on a short window (landscape phone, split screen) or
+          // with the keyboard up, instead of overflowing.
+          return SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    AppLocalizations.of(context)!.moveMoney,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  items: groupsWithCategories.expand((group) {
-                    return group.categories.map((category) {
-                      return DropdownMenuItem<String>(
-                        value: category.id,
-                        child: Text(
-                          '${group.group.name}: ${category.name}',
-                          overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    // Not the bare id: with the same category picked in
+                    // both fields the two siblings would share a key, which
+                    // breaks the sheet before "must be different" is shown.
+                    key: ValueKey('from:$_fromCategoryId'),
+                    initialValue: _fromCategoryId,
+                    // Long "Group: Category" names ellipsize on phones.
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context)!.moveMoneyFrom,
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: groupsWithCategories.expand((group) {
+                      return group.categories.map((category) {
+                        return DropdownMenuItem<String>(
+                          value: category.id,
+                          child: Text(
+                            '${group.group.name}: ${category.name}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      });
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() {
+                        _fromCategoryId = value;
+                        _error = null;
+                      });
+                    },
+                    validator: (value) => value == null
+                        ? AppLocalizations.of(context)!.selectCategoryRequired
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('to:$_toCategoryId'),
+                    initialValue: _toCategoryId,
+                    // Long "Group: Category" names ellipsize on phones.
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context)!.moveMoneyTo,
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: groupsWithCategories.expand((group) {
+                      return group.categories.map((category) {
+                        return DropdownMenuItem<String>(
+                          value: category.id,
+                          child: Text(
+                            '${group.group.name}: ${category.name}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      });
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() {
+                        _toCategoryId = value;
+                        _error = null;
+                      });
+                    },
+                    validator: (value) => value == null
+                        ? AppLocalizations.of(context)!.selectCategoryRequired
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  AppTextField(
+                    controller: _amountController,
+                    label: AppLocalizations.of(context)!.amount,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: (value) {
+                      final amount = ref
+                          .read(appFormatterProvider)
+                          .parseAmount(value);
+                      if (amount == null || amount <= 0) {
+                        return AppLocalizations.of(context)!.invalidAmount;
+                      }
+                      return null;
+                    },
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _error!,
+                        key: const Key('moveMoney.error'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.error,
                         ),
-                      );
-                    });
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _fromCategoryId = value;
-                      _error = null;
-                    });
-                  },
-                  validator: (value) => value == null
-                      ? AppLocalizations.of(context)!.selectCategoryRequired
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('to:$_toCategoryId'),
-                  initialValue: _toCategoryId,
-                  // Long "Group: Category" names ellipsize on phones.
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: AppLocalizations.of(context)!.moveMoneyTo,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: groupsWithCategories.expand((group) {
-                    return group.categories.map((category) {
-                      return DropdownMenuItem<String>(
-                        value: category.id,
-                        child: Text(
-                          '${group.group.name}: ${category.name}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    });
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _toCategoryId = value;
-                      _error = null;
-                    });
-                  },
-                  validator: (value) => value == null
-                      ? AppLocalizations.of(context)!.selectCategoryRequired
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  controller: _amountController,
-                  label: AppLocalizations.of(context)!.amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: (value) {
-                    final amount = ref
-                        .read(appFormatterProvider)
-                        .parseAmount(value);
-                    if (amount == null || amount <= 0) {
-                      return AppLocalizations.of(context)!.invalidAmount;
-                    }
-                    return null;
-                  },
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      key: const Key('moveMoney.error'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 24),
+                  AppButton.primary(
+                    label: AppLocalizations.of(context)!.save,
+                    isLoading: _isLoading,
+                    onPressed: _submit,
                   ),
+                  const SizedBox(height: 16),
                 ],
-                const SizedBox(height: 24),
-                AppButton.primary(
-                  label: AppLocalizations.of(context)!.save,
-                  isLoading: _isLoading,
-                  onPressed: _submit,
-                ),
-                const SizedBox(height: 16),
-              ],
+              ),
             ),
           );
         },
