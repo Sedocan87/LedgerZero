@@ -24,7 +24,9 @@ manifest), so the work is layout and input.
   navigation rail at the start side from 600 dp
   (`ScaffoldWithNavBar`). The page keeps its State when the window crosses
   600 dp: one tree in both layouts, the page under a key, only the bar
-  switching. With the rail the tab page receives the bottom inset, so tab
+  switching. The rail's tabs start 5 dp lower than `NavigationRail` puts
+  them, so the first icon is on the line of the tab's title and not in the
+  window's corner where nothing is above the rail. With the rail the tab page receives the bottom inset, so tab
   lists add `.plusSafeBottom(context)` to their padding.
 - **Content width**: one column of at most `kContentMaxWidth` (800 dp),
   centered. A scroll view takes the gutter into its padding

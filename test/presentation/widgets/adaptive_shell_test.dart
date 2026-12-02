@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ledger_zero/core/constants/app_icons.dart';
 import 'package:ledger_zero/app/app_frame.dart';
 import 'package:ledger_zero/app/theme.dart';
 import 'package:ledger_zero/app/window_theme.dart';
@@ -258,6 +259,32 @@ void main() {
       }
     });
   }
+
+  testWidgets('the first tab is on the line of the page title, not in the '
+      'top corner', (tester) async {
+    // Nothing above the rail (a freeform window, a status bar at the
+    // side), then a status bar on top.
+    for (final top in [0.0, 24.0]) {
+      await setWindowSize(tester, TestWindows.foldableSquare);
+      final insets = FakeViewPadding(top: top);
+      tester.view
+        ..padding = insets
+        ..viewPadding = insets;
+      await pumpShell(tester);
+      await exceptionFree(tester);
+      final icon = tester.getRect(
+        find.descendant(of: rail, matching: find.byIcon(AppIcons.home)),
+      );
+      final title = tester.getRect(find.text('Home page'));
+      expect(
+        icon.center.dy,
+        moreOrLessEquals(title.center.dy, epsilon: 1),
+        reason: 'top inset $top',
+      );
+      expect(icon.top, greaterThanOrEqualTo(top + 16), reason: 'inset $top');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 
   testWidgets('the rail keeps clear of system bars and cutouts, per side; '
       'the page takes the other side', (tester) async {

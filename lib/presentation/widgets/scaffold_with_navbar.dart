@@ -206,6 +206,13 @@ class _Rail extends StatelessWidget {
   /// The 8 dp `NavigationRail` leaves above its first destination.
   static const double _topGap = 8;
 
+  /// Lowers the destinations onto the line of the tab's title: the first
+  /// icon would be centered 24 dp below the top inset, the title of the
+  /// app bar beside it (56 dp) at 28 to 29 dp. It also keeps the first tab
+  /// out of the screen's corner where nothing is above the rail (a
+  /// freeform window, a display whose status bar is at the side).
+  static const double _titleLineGap = 5;
+
   /// The height of one destination: the 32 dp indicator around the icon,
   /// 4 dp to the label, the label's line, 12 dp below (Material 3,
   /// `NavigationRailLabelType.all`).
@@ -243,34 +250,58 @@ class _Rail extends StatelessWidget {
           // controller (a tap on the status bar scrolls that one to the
           // top on iOS).
           child: PrimaryScrollController.none(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // The destinations scroll only on a window too short for
-                // them (a phone in landscape with large text, a small
-                // split-screen window); otherwise the rail holds no scroll
-                // view, and the page's lists are the only ones in the tab.
-                final insets = MediaQuery.paddingOf(context).vertical;
-                final fits =
-                    constraints.maxHeight - insets >=
-                    _topGap + tabs.length * destinationHeight(context);
-                return NavigationRail(
-                  key: const Key('shell.rail'),
-                  scrollable: !fits,
-                  selectedIndex: selectedIndex,
-                  onDestinationSelected: onSelect,
-                  destinations: [
-                    for (final (icon, label) in tabs)
-                      NavigationRailDestination(
-                        icon: Icon(icon),
-                        label: Text(label, textAlign: TextAlign.center),
-                      ),
-                  ],
-                );
-              },
+            // Added to the top inset the rail keeps clear anyway (its own
+            // `SafeArea`), so its background still runs to the top.
+            child: _TopInset(
+              extra: _titleLineGap,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // The destinations scroll only on a window too short for
+                  // them (a phone in landscape with large text, a small
+                  // split-screen window); otherwise the rail holds no scroll
+                  // view, and the page's lists are the only ones in the tab.
+                  final insets = MediaQuery.paddingOf(context).vertical;
+                  final fits =
+                      constraints.maxHeight - insets >=
+                      _topGap + tabs.length * destinationHeight(context);
+                  return NavigationRail(
+                    key: const Key('shell.rail'),
+                    scrollable: !fits,
+                    selectedIndex: selectedIndex,
+                    onDestinationSelected: onSelect,
+                    destinations: [
+                      for (final (icon, label) in tabs)
+                        NavigationRailDestination(
+                          icon: Icon(icon),
+                          label: Text(label, textAlign: TextAlign.center),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Raises the top inset its [child] sees by [extra].
+class _TopInset extends StatelessWidget {
+  const _TopInset({required this.extra, required this.child});
+
+  final double extra;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(top: media.padding.top + extra),
+      ),
+      child: child,
     );
   }
 }
