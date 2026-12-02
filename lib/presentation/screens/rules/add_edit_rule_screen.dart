@@ -15,6 +15,7 @@ import 'package:ledger_zero/presentation/l10n/enum_labels.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/presentation/providers/data_providers.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_button.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_text_field.dart';
 import 'package:ledger_zero/presentation/widgets/common/unsaved_changes_guard.dart';
@@ -283,108 +284,129 @@ class _AddEditRuleScreenState extends ConsumerState<AddEditRuleScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            AppTextField(
-              controller: _nameController,
-              label: l10n.ruleNameLabel,
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? l10n.fieldRequired : null,
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              title: Text(l10n.ruleActive),
-              value: _isActive,
-              onChanged: (v) => setState(() => _isActive = v),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.ruleConditionsHeading,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Text(l10n.ruleMatchLabel),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButton<RuleMatchLogic>(
-                    isExpanded: true,
-                    value: _matchLogic,
-                    onChanged: (v) => setState(() => _matchLogic = v!),
-                    items: RuleMatchLogic.values
-                        .map(
-                          (e) => DropdownMenuItem(
-                            value: e,
-                            child: Text(
-                              e.label(l10n),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
+        // The gutter is part of the list's padding, so the whole width
+        // scrolls and the scrollbar stays at the window's edge.
+        child: ContentWidthBuilder(
+          builder: (context, gutter) => ListView(
+            padding: EdgeInsets.fromLTRB(16 + gutter, 16, 16 + gutter, 16),
+            children: [
+              AppTextField(
+                controller: _nameController,
+                label: l10n.ruleNameLabel,
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? l10n.fieldRequired : null,
+              ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                title: Text(l10n.ruleActive),
+                value: _isActive,
+                onChanged: (v) => setState(() => _isActive = v),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.ruleConditionsHeading,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
                 ),
-              ],
-            ),
-            ..._conditions.asMap().entries.map((entry) {
-              final index = entry.key;
-              final condition = entry.value;
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Row(
-                    children: [
-                      Expanded(child: _ConditionDisplay(condition: condition)),
-                      IconButton(
-                        icon: const Icon(Icons.delete),
-                        tooltip: l10n.delete,
-                        onPressed: () =>
-                            setState(() => _conditions.removeAt(index)),
+              ),
+              const SizedBox(height: 8),
+              LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    // A long label (German, large text) wraps instead of
+                    // pushing the dropdown out of a narrow window.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth / 2,
                       ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-            AppButton.secondary(
-              label: l10n.ruleAddCondition,
-              onPressed: _showAddConditionDialog,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              l10n.ruleActionsHeading,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            const SizedBox(height: 8),
-            ..._actions.asMap().entries.map((entry) {
-              final index = entry.key;
-              final action = entry.value;
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Row(
-                    children: [
-                      Expanded(child: _ActionDisplay(action: action)),
-                      IconButton(
-                        icon: const Icon(Icons.delete),
-                        tooltip: l10n.delete,
-                        onPressed: () =>
-                            setState(() => _actions.removeAt(index)),
+                      child: Text(l10n.ruleMatchLabel),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButton<RuleMatchLogic>(
+                        isExpanded: true,
+                        value: _matchLogic,
+                        onChanged: (v) => setState(() => _matchLogic = v!),
+                        items: RuleMatchLogic.values
+                            .map(
+                              (e) => DropdownMenuItem(
+                                value: e,
+                                child: Text(
+                                  e.label(l10n),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              );
-            }),
-            AppButton.secondary(
-              label: l10n.ruleAddAction,
-              onPressed: _showAddActionDialog,
-            ),
-            const SizedBox(height: 32),
-            AppButton.primary(label: l10n.ruleSave, onPressed: _save),
-          ],
+              ),
+              ..._conditions.asMap().entries.map((entry) {
+                final index = entry.key;
+                final condition = entry.value;
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _ConditionDisplay(condition: condition),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete),
+                          tooltip: l10n.delete,
+                          onPressed: () =>
+                              setState(() => _conditions.removeAt(index)),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+              AppButton.secondary(
+                label: l10n.ruleAddCondition,
+                onPressed: _showAddConditionDialog,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                l10n.ruleActionsHeading,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ..._actions.asMap().entries.map((entry) {
+                final index = entry.key;
+                final action = entry.value;
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Row(
+                      children: [
+                        Expanded(child: _ActionDisplay(action: action)),
+                        IconButton(
+                          icon: const Icon(Icons.delete),
+                          tooltip: l10n.delete,
+                          onPressed: () =>
+                              setState(() => _actions.removeAt(index)),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+              AppButton.secondary(
+                label: l10n.ruleAddAction,
+                onPressed: _showAddActionDialog,
+              ),
+              const SizedBox(height: 32),
+              AppButton.primary(label: l10n.ruleSave, onPressed: _save),
+            ],
+          ),
         ),
       ),
     );
@@ -657,6 +679,8 @@ class _AddConditionDialogState extends ConsumerState<_AddConditionDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
+      // Scrolls on a short window or with the keyboard up.
+      scrollable: true,
       title: Text(l10n.ruleAddCondition),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -726,6 +750,8 @@ class _AddConditionDialogState extends ConsumerState<_AddConditionDialog> {
                 labelText: l10n.ruleAmountValueLabel,
                 errorText: _valueError,
               ),
+              // Enter adds the condition, as the Add button does.
+              onSubmitted: (_) => _add(),
             )
           else
             TextField(
@@ -734,6 +760,7 @@ class _AddConditionDialogState extends ConsumerState<_AddConditionDialog> {
                 labelText: l10n.ruleValueLabel,
                 errorText: _valueError,
               ),
+              onSubmitted: (_) => _add(),
             ),
         ],
       ),
@@ -742,39 +769,40 @@ class _AddConditionDialogState extends ConsumerState<_AddConditionDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.cancel),
         ),
-        TextButton(
-          onPressed: () {
-            if (_valueController.text.isEmpty) {
-              return;
-            }
-            final RuleCondition condition;
-            if (_type == RuleConditionType.amount) {
-              final minor = ref
-                  .read(appFormatterProvider)
-                  .parseAmount(_valueController.text);
-              if (minor == null) {
-                setState(() => _valueError = l10n.invalidAmount);
-                return;
-              }
-              condition = RuleCondition.amount(operator: _op, minor: minor);
-            } else {
-              if (_op == RuleConditionOperator.regex &&
-                  !RuleMatchingService.isSafeRegex(_valueController.text)) {
-                setState(() => _valueError = l10n.errorOccurred);
-                return;
-              }
-              condition = RuleCondition(
-                type: _type,
-                operator: _op,
-                value: _valueController.text,
-              );
-            }
-            Navigator.pop(context, condition);
-          },
-          child: Text(l10n.add),
-        ),
+        TextButton(onPressed: _add, child: Text(l10n.add)),
       ],
     );
+  }
+
+  /// Adds the condition, as long as its value is valid.
+  void _add() {
+    final l10n = AppLocalizations.of(context)!;
+    if (_valueController.text.isEmpty) {
+      return;
+    }
+    final RuleCondition condition;
+    if (_type == RuleConditionType.amount) {
+      final minor = ref
+          .read(appFormatterProvider)
+          .parseAmount(_valueController.text);
+      if (minor == null) {
+        setState(() => _valueError = l10n.invalidAmount);
+        return;
+      }
+      condition = RuleCondition.amount(operator: _op, minor: minor);
+    } else {
+      if (_op == RuleConditionOperator.regex &&
+          !RuleMatchingService.isSafeRegex(_valueController.text)) {
+        setState(() => _valueError = l10n.errorOccurred);
+        return;
+      }
+      condition = RuleCondition(
+        type: _type,
+        operator: _op,
+        value: _valueController.text,
+      );
+    }
+    Navigator.pop(context, condition);
   }
 }
 
@@ -815,6 +843,8 @@ class _AddActionDialogState extends State<_AddActionDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
+      // Scrolls on a short window or with the keyboard up.
+      scrollable: true,
       title: Text(l10n.ruleAddAction),
       content: Column(
         mainAxisSize: MainAxisSize.min,

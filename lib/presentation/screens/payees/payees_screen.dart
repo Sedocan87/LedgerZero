@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/payee_provider.dart';
 import 'package:ledger_zero/presentation/screens/payees/widgets/payee_list_item.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/services/csv/payee_export_service.dart';
 
 class PayeesScreen extends ConsumerWidget {
@@ -36,52 +38,55 @@ class PayeesScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: TextField(
-                  decoration: InputDecoration(
-                    labelText: l10n.searchPayees,
-                    prefixIcon: const Icon(Icons.search),
-                    border: const OutlineInputBorder(),
-                  ),
-                  onChanged: (value) {
-                    ref.read(payeeSearchQueryProvider.notifier).state = value;
-                  },
+      body: Column(
+        children: [
+          ContentWidth(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: TextField(
+                decoration: InputDecoration(
+                  labelText: l10n.searchPayees,
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
                 ),
+                onChanged: (value) {
+                  ref.read(payeeSearchQueryProvider.notifier).state = value;
+                },
               ),
-              Expanded(
-                child: payeesAsync.when(
-                  data: (payees) {
-                    if (payees.isEmpty) {
-                      return Center(child: Text(l10n.noPayees));
-                    }
-                    return ListView.builder(
-                      itemCount: payees.length,
-                      itemBuilder: (context, index) {
-                        final payee = payees[index];
-                        return PayeeListItem(
-                          payee: payee,
-                          onTap: () {
-                            context.push('/settings/payees/${payee.id}');
-                          },
-                        );
-                      },
-                    );
-                  },
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (err, stack) =>
-                      LoadErrorView(error: err, stackTrace: stack),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Expanded(
+            child: payeesAsync.when(
+              data: (payees) {
+                if (payees.isEmpty) {
+                  return Center(child: Text(l10n.noPayees));
+                }
+                // The gutter is part of the list's padding, so the whole
+                // width scrolls and the scrollbar stays at the window's edge.
+                return ContentWidthBuilder(
+                  builder: (context, gutter) => ListView.builder(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: gutter,
+                    ).plusSafeBottom(context),
+                    itemCount: payees.length,
+                    itemBuilder: (context, index) {
+                      final payee = payees[index];
+                      return PayeeListItem(
+                        payee: payee,
+                        onTap: () {
+                          context.push('/settings/payees/${payee.id}');
+                        },
+                      );
+                    },
+                  ),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, stack) =>
+                  LoadErrorView(error: err, stackTrace: stack),
+            ),
+          ),
+        ],
       ),
     );
   }

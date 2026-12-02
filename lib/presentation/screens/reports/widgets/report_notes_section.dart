@@ -139,6 +139,8 @@ class _AddEditNoteDialogState extends ConsumerState<_AddEditNoteDialog> {
     final isEditing = widget.note != null;
 
     return AlertDialog(
+      // Scrolls on a short window or with the keyboard up.
+      scrollable: true,
       title: Text(isEditing ? l10n.editNote : l10n.addNote),
       content: Form(
         key: _formKey,

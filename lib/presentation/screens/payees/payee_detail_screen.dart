@@ -13,6 +13,7 @@ import 'package:ledger_zero/presentation/providers/payee_provider.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/presentation/screens/transactions/widgets/transaction_list_item.dart';
 import 'package:ledger_zero/presentation/screens/transactions/widgets/transaction_list_parts.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
 
 class PayeeDetailScreen extends ConsumerStatefulWidget {
@@ -383,6 +384,8 @@ class _PayeeDetailScreenState extends ConsumerState<PayeeDetailScreen> {
                       hintText: l10n.payeeName,
                     ),
                     autofocus: true,
+                    // Enter saves the name, as the check button does.
+                    onSubmitted: (_) => _rename(payee),
                   )
                 : Text(payee.name),
             actions: [
@@ -429,17 +432,18 @@ class _PayeeDetailScreenState extends ConsumerState<PayeeDetailScreen> {
                 ),
             ],
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 800),
-              // One scroll view, so the settings card (with the notes field)
-              // scrolls out of the keyboard's way instead of overflowing.
-              child: CustomScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  // Stats & Settings
-                  SliverToBoxAdapter(
+          // One scroll view, so the settings card (with the notes field)
+          // scrolls out of the keyboard's way instead of overflowing. The
+          // gutters are sliver padding: the whole width scrolls and the
+          // scrollbar stays at the window's edge.
+          body: ContentWidthBuilder(
+            builder: (context, gutter) => CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                // Stats & Settings
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  sliver: SliverToBoxAdapter(
                     child: transactionsAsync.when(
                       data: (transactions) {
                         // A split counts once, through its parent; its
@@ -726,8 +730,11 @@ class _PayeeDetailScreenState extends ConsumerState<PayeeDetailScreen> {
                       error: (_, _) => const SizedBox(),
                     ),
                   ),
+                ),
 
-                  transactionsAsync.when(
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  sliver: transactionsAsync.when(
                     data: (transactions) {
                       if (transactions.isEmpty) {
                         return SliverFillRemaining(
@@ -765,8 +772,8 @@ class _PayeeDetailScreenState extends ConsumerState<PayeeDetailScreen> {
                       child: LoadErrorView(error: e, stackTrace: s),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -832,6 +839,8 @@ class _MergePayeeDialogState extends ConsumerState<MergePayeeDialog> {
     final l10n = AppLocalizations.of(context)!;
 
     return AlertDialog(
+      // Scrolls on a short window.
+      scrollable: true,
       title: Text(l10n.mergePayee),
       content: Column(
         mainAxisSize: MainAxisSize.min,
