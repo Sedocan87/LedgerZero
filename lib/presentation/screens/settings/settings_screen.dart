@@ -20,6 +20,7 @@ import 'package:ledger_zero/presentation/providers/notification_capture_provider
 import 'package:ledger_zero/presentation/providers/notification_providers.dart';
 import 'package:ledger_zero/presentation/screens/settings/app_cache.dart';
 import 'package:ledger_zero/presentation/screens/settings/widgets/settings_section.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/presentation/screens/settings/widgets/settings_icon.dart';
 import 'package:ledger_zero/presentation/screens/settings/accessibility_settings_screen.dart'; // Import
 import 'package:ledger_zero/presentation/widgets/budget_currency_dialogs.dart';
@@ -88,6 +89,7 @@ class SettingsScreen extends ConsumerWidget {
       final step = await showDialog<_ResetStep>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.factoryResetTitle),
           content: Text(
             '${l10n.factoryResetConfirmation}\n\n'
@@ -167,7 +169,7 @@ class SettingsScreen extends ConsumerWidget {
             ? const _BackHomeButton()
             : null,
       ),
-      body: ListView(
+      body: CenteredListView(
         children: [
           const _ProTile(),
           // General Settings
@@ -781,6 +783,7 @@ class _BudgetCurrencyTile extends ConsumerWidget {
     final change = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         key: const Key('settings.currency.fixed'),
         title: Text(l10n.budgetCurrencyLabel),
         content: Text(l10n.budgetCurrencyFixedBody(budget.currency)),

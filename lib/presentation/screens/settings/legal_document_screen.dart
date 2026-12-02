@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/services/legal/legal_documents.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -56,7 +57,7 @@ class LegalDocumentScreen extends ConsumerWidget {
           ),
         ),
         data: (text) => SelectionArea(
-          child: ListView(
+          child: CenteredListView(
             key: Key('legal.${document.name}'),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [

@@ -15,6 +15,7 @@ import 'package:ledger_zero/presentation/providers/service_providers.dart';
 import 'package:ledger_zero/presentation/screens/scheduled_transactions/providers/scheduled_transaction_provider.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/picker_field.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/pickers.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_button.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_text_field.dart';
 import 'package:ledger_zero/presentation/widgets/recurrence/recurrence_selector.dart';
@@ -81,40 +82,49 @@ class IncomeSettingsScreen extends ConsumerWidget {
             );
           }
 
-          return ListView.builder(
-            itemCount: incomeTransactions.length,
-            itemBuilder: (context, index) {
-              final transaction = incomeTransactions[index];
-              final payeeName =
-                  payeeNames[transaction.payeeId] ?? l10n.incomeUnknownSource;
-              final categoryName = categoryNames[transaction.categoryId];
-              final recurrence = _formatRecurrence(transaction, fmt, l10n);
+          // One column on a wide window; the gutters scroll with it.
+          return ContentWidthBuilder(
+            builder: (context, gutter) => ListView.builder(
+              padding: MediaQuery.paddingOf(
+                context,
+              ).copyWith(left: gutter, right: gutter),
+              itemCount: incomeTransactions.length,
+              itemBuilder: (context, index) {
+                final transaction = incomeTransactions[index];
+                final payeeName =
+                    payeeNames[transaction.payeeId] ?? l10n.incomeUnknownSource;
+                final categoryName = categoryNames[transaction.categoryId];
+                final recurrence = _formatRecurrence(transaction, fmt, l10n);
 
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: _incomeColor.withValues(alpha: 0.1),
-                  child: const Icon(Icons.arrow_downward, color: _incomeColor),
-                ),
-                title: Text(payeeName),
-                subtitle: Text(
-                  categoryName == null
-                      ? recurrence
-                      : '$categoryName · $recurrence',
-                ),
-                trailing: Text(
-                  fmt.formatMoney(
-                    transaction.amount ?? 0,
-                    currencyCode: accountCurrencies[transaction.accountId],
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: _incomeColor.withValues(alpha: 0.1),
+                    child: const Icon(
+                      Icons.arrow_downward,
+                      color: _incomeColor,
+                    ),
                   ),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: _incomeColor,
-                    fontWeight: FontWeight.bold,
+                  title: Text(payeeName),
+                  subtitle: Text(
+                    categoryName == null
+                        ? recurrence
+                        : '$categoryName · $recurrence',
                   ),
-                ),
-                onTap: () =>
-                    showAddIncomeSheet(context, transaction: transaction),
-              );
-            },
+                  trailing: Text(
+                    fmt.formatMoney(
+                      transaction.amount ?? 0,
+                      currencyCode: accountCurrencies[transaction.accountId],
+                    ),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: _incomeColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onTap: () =>
+                      showAddIncomeSheet(context, transaction: transaction),
+                );
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -123,6 +133,8 @@ class IncomeSettingsScreen extends ConsumerWidget {
           return Center(child: Text(l10n.errorOccurred));
         },
       ),
+      // At the corner of the list's column on a wide window.
+      floatingActionButtonLocation: const ContentEndFloatFabLocation(),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'income-settings-fab',
         onPressed: () => showAddIncomeSheet(context),
