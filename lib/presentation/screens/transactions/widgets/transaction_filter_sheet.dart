@@ -108,7 +108,14 @@ class _TransactionFilterSheetState
       expand: false,
       builder: (_, controller) {
         return Container(
-          padding: const EdgeInsets.all(16),
+          // Above the keyboard, so the amount fields at the end can scroll
+          // into view on a short window.
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: ListView(
             controller: controller,
             children: [

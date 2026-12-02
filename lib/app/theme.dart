@@ -399,6 +399,34 @@ class AppTheme {
         }),
       ),
 
+      // The same tabs at the side from 600 dp up (`ScaffoldWithNavBar`):
+      // the bottom bar's colours, indicator and labels.
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: colorScheme.surfaceContainerLow,
+        indicatorColor: colorScheme.primaryContainer,
+        elevation: 0,
+        labelType: NavigationRailLabelType.all,
+        useIndicator: true,
+        selectedIconTheme: IconThemeData(
+          color: colorScheme.onPrimaryContainer,
+          size: 24,
+        ),
+        unselectedIconTheme: IconThemeData(
+          color: colorScheme.onSurfaceVariant,
+          size: 24,
+        ),
+        selectedLabelTextStyle: AppTextStyles.labelSmall.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
+          color: colorScheme.onSurface,
+        ),
+        unselectedLabelTextStyle: AppTextStyles.labelSmall.copyWith(
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.primary,
@@ -509,6 +537,10 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
+        // Every dialog keeps a readable width on a tablet instead of
+        // growing as wide as its longest paragraph. Phones are narrower
+        // than the cap and stay as they were.
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),

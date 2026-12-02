@@ -566,6 +566,12 @@ abstract class AppLocalizations {
   /// **'Reorder Categories'**
   String get reorderCategories;
 
+  /// Tooltip and screen reader name of the drag handle of a row in a list that can be reordered (category groups, categories, rules)
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get reorderHandle;
+
   /// No description provided for @color.
   ///
   /// In en, this message translates to:

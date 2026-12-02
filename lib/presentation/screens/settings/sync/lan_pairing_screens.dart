@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_zxing/flutter_zxing.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/sync_providers.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/services/security/external_ui_guard.dart';
 import 'package:ledger_zero/services/sync/lan/lan_pairing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -41,42 +44,120 @@ class _LanShowCodeScreenState extends ConsumerState<LanShowCodeScreen> {
       appBar: AppBar(title: Text(l10n.lanPairPhone)),
       body: code == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                Text(l10n.lanShowCodeInstructions),
-                const SizedBox(height: 24),
-                Center(
-                  child: Container(
-                    // Dark modules on white in both themes: scanners need
-                    // the contrast.
-                    color: Colors.white,
-                    padding: const EdgeInsets.all(16),
-                    child: QrImageView(
-                      key: const Key('lan_pairing_qr'),
-                      data: code,
-                      size: 260,
-                      backgroundColor: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.lanShowCodeWarning,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-                const SizedBox(height: 24),
-                Text(l10n.lanCodeTextLabel),
-                const SizedBox(height: 8),
-                SelectableText(
-                  code,
-                  key: const Key('lan_pairing_text'),
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
-              ],
+          : LayoutBuilder(
+              builder: (context, constraints) =>
+                  _codeLayout(context, code, constraints.biggest),
             ),
     );
   }
+
+  /// The QR code is always shown whole, without scrolling: the other phone
+  /// has to see all of it. Where there is height for the instructions
+  /// above it (every phone held upright), the page reads as before. On a
+  /// short window the code comes first, beside the text where the width
+  /// allows, else above it, and shrinks to fit the height.
+  Widget _codeLayout(BuildContext context, String code, Size space) {
+    final l10n = AppLocalizations.of(context)!;
+    const padding = 24.0;
+    // The white frame around the code.
+    const frame = 16.0;
+    final tall = space.height >= _tallEnough;
+    final qrSize = math.max(
+      _minQrSize,
+      math.min(
+        _qrSize,
+        math.min(
+          space.width - 2 * (padding + frame),
+          tall ? _qrSize : space.height - 2 * (padding + frame),
+        ),
+      ),
+    );
+    final qr = Center(
+      child: Container(
+        // Dark modules on white in both themes: scanners need the
+        // contrast.
+        color: Colors.white,
+        padding: const EdgeInsets.all(frame),
+        child: QrImageView(
+          key: const Key('lan_pairing_qr'),
+          data: code,
+          size: qrSize,
+          backgroundColor: Colors.white,
+        ),
+      ),
+    );
+    final details = [
+      Text(
+        l10n.lanShowCodeWarning,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+      const SizedBox(height: 24),
+      Text(l10n.lanCodeTextLabel),
+      const SizedBox(height: 8),
+      SelectableText(
+        code,
+        key: const Key('lan_pairing_text'),
+        style: const TextStyle(fontFamily: 'monospace'),
+      ),
+    ];
+    final besideWidth = space.width - qrSize - 2 * frame - 3 * padding;
+    if (!tall && besideWidth >= _minTextWidth) {
+      return ContentWidth(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(padding, padding, 0, padding),
+              child: qr,
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(padding),
+                children: [
+                  Text(l10n.lanShowCodeInstructions),
+                  const SizedBox(height: 16),
+                  ...details,
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final gutter = contentGutter(space.width);
+    return ListView(
+      padding: EdgeInsets.symmetric(
+        horizontal: padding + gutter,
+        vertical: padding,
+      ),
+      children: [
+        if (tall) ...[
+          Text(l10n.lanShowCodeInstructions),
+          const SizedBox(height: 24),
+          qr,
+        ] else ...[
+          qr,
+          const SizedBox(height: 24),
+          Text(l10n.lanShowCodeInstructions),
+        ],
+        const SizedBox(height: 16),
+        ...details,
+      ],
+    );
+  }
+
+  /// The size of the code where the window has room for it.
+  static const double _qrSize = 260;
+
+  /// Smaller than this, a phone camera has trouble reading the code.
+  static const double _minQrSize = 120;
+
+  /// From this height on the instructions stay above the code and the
+  /// code still fits below them.
+  static const double _tallEnough = 540;
+
+  /// The narrowest the text beside the code may get.
+  static const double _minTextWidth = 280;
 }
 
 /// Builds the camera view of [LanScanCodeScreen]. It reports the text of
@@ -233,6 +314,7 @@ class _EnterCodeDialogState extends State<_EnterCodeDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.lanEnterCodeTitle),
       content: TextField(
         key: const Key('lan_code_field'),

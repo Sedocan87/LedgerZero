@@ -10,9 +10,12 @@ import 'package:ledger_zero/services/import/rule_import_export_service.dart';
 import 'package:ledger_zero/services/rules/rule_conflict_service.dart';
 import 'package:ledger_zero/services/rules/rule_learning_service.dart';
 import 'package:ledger_zero/presentation/providers/service_providers.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_button.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_loading_indicator.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/reorder_handle.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/core/utils/logger.dart';
 import 'package:go_router/go_router.dart';
 
@@ -193,59 +196,62 @@ class RulesScreen extends ConsumerWidget {
               builder: (context) {
                 final scheme = Theme.of(context).colorScheme;
                 final semantic = AppSemanticColors.of(context);
-                return Container(
-                  color: AppSemanticColors.tonal(
-                    semantic.warning,
-                    scheme.surface,
-                  ),
-                  padding: const EdgeInsets.all(8.0),
-                  width: double.infinity,
-                  child: Row(
-                    children: [
-                      Icon(Icons.warning_amber, color: semantic.warning),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.rulesConflictsFound(conflicts.length),
-                          style: TextStyle(color: scheme.onSurface),
+                // Lines up with the list's column on a wide window.
+                return ContentWidth(
+                  child: Container(
+                    color: AppSemanticColors.tonal(
+                      semantic.warning,
+                      scheme.surface,
+                    ),
+                    padding: const EdgeInsets.all(8.0),
+                    width: double.infinity,
+                    child: Row(
+                      children: [
+                        Icon(Icons.warning_amber, color: semantic.warning),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.rulesConflictsFound(conflicts.length),
+                            style: TextStyle(color: scheme.onSurface),
+                          ),
                         ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(l10n.rulesConflictsTitle),
-                              content: SizedBox(
-                                width: double.maxFinite,
-                                child: ListView.builder(
-                                  shrinkWrap: true,
-                                  itemCount: conflicts.length,
-                                  itemBuilder: (ctx, i) => ListTile(
-                                    title: Text(
-                                      l10n.rulesConflictPair(
-                                        conflicts[i].ruleA.name,
-                                        conflicts[i].ruleB.name,
+                        TextButton(
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Text(l10n.rulesConflictsTitle),
+                                content: SizedBox(
+                                  width: double.maxFinite,
+                                  child: ListView.builder(
+                                    shrinkWrap: true,
+                                    itemCount: conflicts.length,
+                                    itemBuilder: (ctx, i) => ListTile(
+                                      title: Text(
+                                        l10n.rulesConflictPair(
+                                          conflicts[i].ruleA.name,
+                                          conflicts[i].ruleB.name,
+                                        ),
                                       ),
-                                    ),
-                                    subtitle: Text(
-                                      l10n.rulesConflictExplanation,
+                                      subtitle: Text(
+                                        l10n.rulesConflictExplanation,
+                                      ),
                                     ),
                                   ),
                                 ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: Text(l10n.close),
+                                  ),
+                                ],
                               ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx),
-                                  child: Text(l10n.close),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                        child: Text(l10n.view),
-                      ),
-                    ],
+                            );
+                          },
+                          child: Text(l10n.view),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -268,77 +274,91 @@ class RulesScreen extends ConsumerWidget {
                     ),
                   );
                 }
-                return ReorderableListView.builder(
-                  buildDefaultDragHandles: false,
-                  itemCount: rules.length,
-                  onReorderItem: (oldIndex, newIndex) {
-                    final item = rules.removeAt(oldIndex);
-                    rules.insert(newIndex, item);
 
-                    // Update priority locally and save
-                    final updatedRules = <Rule>[];
-                    for (int i = 0; i < rules.length; i++) {
-                      updatedRules.add(rules[i].copyWith(priority: i));
-                    }
+                // Moves a rule by a drag or by Alt/Ctrl + arrow on its
+                // handle; either way the new order is saved.
+                void move(int oldIndex, int newIndex) {
+                  final item = rules.removeAt(oldIndex);
+                  rules.insert(newIndex, item);
 
-                    ref
-                        .read(ruleRepositoryProvider)
-                        .reorderRules(updatedRules)
-                        .catchError((e) {
-                          Logger.error('Failed to reorder rules', e);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.rulesReorderFailed)),
-                            );
-                          }
-                        });
-                  },
-                  itemBuilder: (context, index) {
-                    final rule = rules[index];
-                    return ListTile(
-                      key: ValueKey(rule.id),
-                      title: Text(rule.name),
-                      // A rule with a condition that can never match
-                      // (stored by an older version or imported) says so
-                      // instead of looking active and silently dead.
-                      subtitle: rule.hasUnevaluableCondition
-                          ? Text(
-                              l10n.ruleListUnevaluable,
-                              key: Key('rules.unevaluable.${rule.id}'),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+                  // Update priority locally and save
+                  final updatedRules = <Rule>[];
+                  for (int i = 0; i < rules.length; i++) {
+                    updatedRules.add(rules[i].copyWith(priority: i));
+                  }
+
+                  ref
+                      .read(ruleRepositoryProvider)
+                      .reorderRules(updatedRules)
+                      .catchError((e) {
+                        Logger.error('Failed to reorder rules', e);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.rulesReorderFailed)),
+                          );
+                        }
+                      });
+                }
+
+                // The gutter is part of the list's padding, so the whole
+                // width scrolls and the scrollbar stays at the window's edge.
+                return ContentWidthBuilder(
+                  builder: (context, gutter) => ReorderableListView.builder(
+                    buildDefaultDragHandles: false,
+                    // A reorderable list adds no inset of its own: the last
+                    // rule ends above the system navigation bar.
+                    padding: EdgeInsets.symmetric(
+                      horizontal: gutter,
+                    ).plusSafeBottom(context),
+                    itemCount: rules.length,
+                    onReorderItem: move,
+                    itemBuilder: (context, index) {
+                      final rule = rules[index];
+                      return ListTile(
+                        key: ValueKey(rule.id),
+                        title: Text(rule.name),
+                        // A rule with a condition that can never match
+                        // (stored by an older version or imported) says so
+                        // instead of looking active and silently dead.
+                        subtitle: rule.hasUnevaluableCondition
+                            ? Text(
+                                l10n.ruleListUnevaluable,
+                                key: Key('rules.unevaluable.${rule.id}'),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              )
+                            : Text(
+                                l10n.ruleSummary(
+                                  l10n.ruleConditionCount(
+                                    rule.conditions.length,
+                                  ),
+                                  l10n.ruleActionCount(rule.actions.length),
+                                ),
                               ),
-                            )
-                          : Text(
-                              l10n.ruleSummary(
-                                l10n.ruleConditionCount(rule.conditions.length),
-                                l10n.ruleActionCount(rule.actions.length),
-                              ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch(
+                              value: rule.isActive,
+                              onChanged: (val) {
+                                ref
+                                    .read(ruleRepositoryProvider)
+                                    .updateRule(rule.copyWith(isActive: val));
+                              },
                             ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Switch(
-                            value: rule.isActive,
-                            onChanged: (val) {
-                              ref
-                                  .read(ruleRepositoryProvider)
-                                  .updateRule(rule.copyWith(isActive: val));
-                            },
-                          ),
-                          ReorderableDragStartListener(
-                            index: index,
-                            child: const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: Icon(Icons.drag_handle),
+                            ReorderHandle(
+                              index: index,
+                              count: rules.length,
+                              onMove: move,
                             ),
-                          ),
-                        ],
-                      ),
-                      onTap: () =>
-                          context.push('/settings/rules/edit/${rule.id}'),
-                    );
-                  },
+                          ],
+                        ),
+                        onTap: () =>
+                            context.push('/settings/rules/edit/${rule.id}'),
+                      );
+                    },
+                  ),
                 );
               },
               loading: () => const Center(child: AppLoadingIndicator()),
@@ -351,6 +371,7 @@ class RulesScreen extends ConsumerWidget {
           ),
         ],
       ),
+      floatingActionButtonLocation: const ContentEndFloatFabLocation(),
       floatingActionButton: FloatingActionButton(
         heroTag: 'rules-fab',
         onPressed: () => context.push('/settings/rules/add'),

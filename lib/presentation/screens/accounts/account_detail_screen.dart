@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/presentation/providers/budget_currency_provider.dart';
 import 'package:ledger_zero/presentation/providers/database_provider.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/presentation/providers/transactions_provider.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_loading_indicator.dart';
 import 'package:ledger_zero/presentation/widgets/common/empty_state.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/app/theme.dart';
 import 'package:ledger_zero/domain/entities/transaction_filter.dart';
 import 'package:ledger_zero/domain/entities/account.dart';
@@ -135,6 +138,8 @@ class AccountDetailScreen extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         key: const Key('closeAccount.schedulesWarning'),
+        // Scrolls on a short window.
+        scrollable: true,
         title: Text(l10n.closeAccount),
         content: Text(l10n.closeAccountSchedulesWarning(active)),
         actions: [
@@ -342,28 +347,127 @@ class AccountDetailScreen extends ConsumerWidget {
           if (account.isPartners) {
             return _PartnerAccountView(account: account);
           }
-          return Column(
-            children: [
-              if (CardPayments.isBudgetCard(account))
-                _CardPaymentCard(account: account),
-              TransactionListChartWrapper(
-                accountId: accountId,
-                startingBalance: account.startingBalance,
-                currencyCode: account.currency,
-              ),
-              Expanded(
-                child: TransactionList(
-                  accountId: accountId,
-                  currency: account.currency,
-                ),
-              ),
-            ],
-          );
+          return _AccountBody(account: account);
         },
         loading: () => const AppLoadingIndicator(),
         error: (e, s) => LoadErrorView(error: e, stackTrace: s),
       ),
     );
+  }
+}
+
+/// The room the rows keep below a pinned header: about three rows.
+const double _minListHeight = 180;
+
+/// The card payment, the balance chart and the account's transactions, in
+/// one centered column.
+///
+/// As on a phone, the card payment and the chart stay above the list while
+/// it scrolls, as long as that leaves the rows [_minListHeight]. On a short
+/// window (a phone in landscape, a small split screen) they scroll away
+/// with the rows instead, which would otherwise get almost no room.
+class _AccountBody extends StatefulWidget {
+  const _AccountBody({required this.account});
+
+  final Account account;
+
+  @override
+  State<_AccountBody> createState() => _AccountBodyState();
+}
+
+class _AccountBodyState extends State<_AccountBody> {
+  /// The header's height in the last layout (`null` before the first).
+  double? _headerHeight;
+
+  /// Moves the header between the two slivers with its state.
+  final _headerKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final account = widget.account;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gutter = contentGutter(constraints.maxWidth);
+        final header = _MeasureHeight(
+          key: _headerKey,
+          onHeight: (height) {
+            if (mounted && height != _headerHeight) {
+              setState(() => _headerHeight = height);
+            }
+          },
+          child: ColoredBox(
+            // The rows scroll under a pinned header.
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (CardPayments.isBudgetCard(account))
+                    _CardPaymentCard(account: account),
+                  TransactionListChartWrapper(
+                    accountId: account.id,
+                    startingBalance: account.startingBalance,
+                    currencyCode: account.currency,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        final pinned =
+            (_headerHeight ?? 0) + _minListHeight <= constraints.maxHeight;
+        // Only the header's sliver changes: the list (and the scroll
+        // position) stays.
+        return CustomScrollView(
+          slivers: [
+            if (pinned)
+              PinnedHeaderSliver(child: header)
+            else
+              SliverToBoxAdapter(child: header),
+            TransactionList(accountId: account.id, currency: account.currency),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Reports its child's height after each layout that changed it.
+class _MeasureHeight extends SingleChildRenderObjectWidget {
+  const _MeasureHeight({super.key, required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasureHeight(onHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMeasureHeight renderObject,
+  ) {
+    renderObject.onHeight = onHeight;
+  }
+}
+
+class _RenderMeasureHeight extends RenderProxyBox {
+  _RenderMeasureHeight(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (height != _reported) {
+      _reported = height;
+      // Not during layout: the parent rebuilds with the new height.
+      WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(height));
+    }
   }
 }
 
@@ -426,55 +530,62 @@ class _PartnerAccountView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.accountBalanceLabel,
-                  style: theme.textTheme.labelLarge,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  ref
-                      .watch(appFormatterProvider)
-                      .formatMoney(
-                        account.balance,
-                        currencyCode: account.currency,
-                      ),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+    return ContentWidthBuilder(
+      builder: (context, gutter) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          16 + gutter,
+          16,
+          16 + gutter,
+          16,
+        ).plusSafeBottom(context),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.accountBalanceLabel,
+                    style: theme.textTheme.labelLarge,
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    ref
+                        .watch(appFormatterProvider)
+                        .formatMoney(
+                          account.balance,
+                          currencyCode: account.currency,
+                        ),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          key: const Key('account.partnerNotice'),
-          color: theme.colorScheme.secondaryContainer,
-          child: ListTile(
-            leading: Icon(
-              Icons.lock_person_outlined,
-              color: theme.colorScheme.onSecondaryContainer,
-            ),
-            title: Text(
-              l10n.accountPartnerTitle,
-              style: TextStyle(color: theme.colorScheme.onSecondaryContainer),
-            ),
-            subtitle: Text(
-              l10n.accountPartnerBody,
-              style: TextStyle(color: theme.colorScheme.onSecondaryContainer),
+          const SizedBox(height: 8),
+          Card(
+            key: const Key('account.partnerNotice'),
+            color: theme.colorScheme.secondaryContainer,
+            child: ListTile(
+              leading: Icon(
+                Icons.lock_person_outlined,
+                color: theme.colorScheme.onSecondaryContainer,
+              ),
+              title: Text(
+                l10n.accountPartnerTitle,
+                style: TextStyle(color: theme.colorScheme.onSecondaryContainer),
+              ),
+              subtitle: Text(
+                l10n.accountPartnerBody,
+                style: TextStyle(color: theme.colorScheme.onSecondaryContainer),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -514,6 +625,8 @@ class TransactionListChartWrapper extends ConsumerWidget {
   }
 }
 
+/// The account's transactions: a sliver for the detail screen's scroll
+/// view, centered at [kContentMaxWidth].
 class TransactionList extends ConsumerWidget {
   final String accountId;
   final String currency;
@@ -534,13 +647,16 @@ class TransactionList extends ConsumerWidget {
     return state.transactions.when(
       data: (transactions) {
         if (transactions.isEmpty) {
-          return EmptyState(
-            icon: Icons.receipt_long_outlined,
-            title: l10n.noTransactions,
-            description: l10n.emptyAccountTransactionsMessage,
-            actionLabel: l10n.addTransaction,
-            onAction: () =>
-                context.push('/add-transaction?accountId=$accountId'),
+          return SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: l10n.noTransactions,
+              description: l10n.emptyAccountTransactionsMessage,
+              actionLabel: l10n.addTransaction,
+              onAction: () =>
+                  context.push('/add-transaction?accountId=$accountId'),
+            ),
           );
         }
 
@@ -552,54 +668,69 @@ class TransactionList extends ConsumerWidget {
           hasMore: hasMore,
           currencyOf: (_) => currency,
         );
-        return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 8),
-          // A progress row at the end while more rows may exist.
-          itemCount: items.length + (hasMore ? 1 : 0),
-          itemBuilder: (context, index) {
-            // Close to the end of the loaded rows: ask for the next page
-            // (ignored while one is on its way).
-            if (hasMore && index >= items.length - 10) {
-              WidgetsBinding.instance.addPostFrameCallback(
-                (_) => notifier.loadMore(),
-              );
-            }
-            if (index == items.length) {
-              return const Padding(
-                key: Key('account.transactions.more'),
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            final item = items[index];
-            if (item is DateTime) {
-              return TransactionDateHeader(
-                date: item,
-                total: dayTotals[item]?.total,
-                currencyCode: currency,
-              );
-            }
-            final t = item as Transaction;
-            final memo = t.memo?.trim();
-            return TransactionListItem(
-              transaction: t,
-              // Without a payee, the memo says what the row is.
-              payeeName:
-                  lookups.payeeLabel(t, l10n) ??
-                  (memo == null || memo.isEmpty ? null : memo),
-              categoryName: lookups.categoryLabel(t, l10n),
-              category: lookups.categoryOf(t),
-              isSplit: lookups.isSplit(t),
-              currencyCode: currency,
-              showDate: state.sort.field != TransactionSortField.date,
-              showDivider: index > 0 && items[index - 1] is! DateTime,
-              onTap: () => context.push('/edit-transaction/${t.id}'),
+        return SliverLayoutBuilder(
+          builder: (context, constraints) {
+            final gutter = contentGutter(constraints.crossAxisExtent);
+            return SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                0,
+                gutter,
+                8,
+              ).plusSafeBottom(context),
+              sliver: SliverList.builder(
+                // A progress row at the end while more rows may exist.
+                itemCount: items.length + (hasMore ? 1 : 0),
+                itemBuilder: (context, index) {
+                  // Close to the end of the loaded rows: ask for the next page
+                  // (ignored while one is on its way).
+                  if (hasMore && index >= items.length - 10) {
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => notifier.loadMore(),
+                    );
+                  }
+                  if (index == items.length) {
+                    return const Padding(
+                      key: Key('account.transactions.more'),
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final item = items[index];
+                  if (item is DateTime) {
+                    return TransactionDateHeader(
+                      date: item,
+                      total: dayTotals[item]?.total,
+                      currencyCode: currency,
+                    );
+                  }
+                  final t = item as Transaction;
+                  final memo = t.memo?.trim();
+                  return TransactionListItem(
+                    transaction: t,
+                    // Without a payee, the memo says what the row is.
+                    payeeName:
+                        lookups.payeeLabel(t, l10n) ??
+                        (memo == null || memo.isEmpty ? null : memo),
+                    categoryName: lookups.categoryLabel(t, l10n),
+                    category: lookups.categoryOf(t),
+                    isSplit: lookups.isSplit(t),
+                    currencyCode: currency,
+                    showDate: state.sort.field != TransactionSortField.date,
+                    showDivider: index > 0 && items[index - 1] is! DateTime,
+                    onTap: () => context.push('/edit-transaction/${t.id}'),
+                  );
+                },
+              ),
             );
           },
         );
       },
-      loading: () => const AppLoadingIndicator(),
-      error: (e, s) => LoadErrorView(error: e, stackTrace: s),
+      loading: () => const SliverFillRemaining(child: AppLoadingIndicator()),
+      error: (e, s) => SliverFillRemaining(
+        hasScrollBody: false,
+        child: LoadErrorView(error: e, stackTrace: s),
+      ),
     );
   }
 }

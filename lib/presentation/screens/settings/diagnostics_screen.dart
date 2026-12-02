@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/backup_providers.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/services/error/local_error_reporting_service.dart';
 
 /// Shows exactly the diagnostic text that "Share" sends, so the user can
@@ -62,46 +63,59 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : report.isEmpty
           ? Center(child: Text(l10n.diagnosticsEmpty))
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(l10n.diagnosticsShareExplanation),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: SelectableText(
-                      report,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
+          // One column on a wide window; the report's gutters scroll.
+          : ContentWidthBuilder(
+              builder: (context, gutter) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16 + gutter,
+                      16,
+                      16 + gutter,
+                      16,
+                    ),
+                    child: Text(l10n.diagnosticsShareExplanation),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(horizontal: 16 + gutter),
+                      child: SelectableText(
+                        report,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _delete,
-                          child: Text(l10n.diagnosticsDelete),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16 + gutter,
+                      16,
+                      16 + gutter,
+                      16,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _delete,
+                            child: Text(l10n.diagnosticsDelete),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: _share,
-                          child: Text(l10n.diagnosticsShare),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _share,
+                            child: Text(l10n.diagnosticsShare),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
     );
   }

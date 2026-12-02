@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ledger_zero/core/constants/app_links.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/screens/settings/external_links.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 
 class HelpScreen extends ConsumerWidget {
   const HelpScreen({super.key});
@@ -13,7 +14,7 @@ class HelpScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.helpAndSupport)),
-      body: ListView(
+      body: CenteredListView(
         children: [
           ListTile(
             leading: const Icon(Icons.question_answer),

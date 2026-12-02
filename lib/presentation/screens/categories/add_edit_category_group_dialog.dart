@@ -81,6 +81,7 @@ class _AddEditCategoryGroupDialogState
     final isEditing = widget.group != null;
 
     return AlertDialog(
+      scrollable: true,
       title: Text(isEditing ? l10n.editCategoryGroup : l10n.addCategoryGroup),
       content: Form(
         key: _formKey,

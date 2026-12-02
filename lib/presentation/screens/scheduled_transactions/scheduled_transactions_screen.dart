@@ -11,6 +11,8 @@ import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/data_providers.dart';
 import 'package:ledger_zero/presentation/screens/scheduled_transactions/providers/scheduled_transaction_provider.dart';
 import 'package:ledger_zero/presentation/screens/scheduled_transactions/widgets/scheduled_transaction_list_item.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 
 class ScheduledTransactionsScreen extends ConsumerWidget {
   const ScheduledTransactionsScreen({super.key});
@@ -42,37 +44,43 @@ class ScheduledTransactionsScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.scheduledTransactions),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: l10n.upcoming),
-              Tab(text: l10n.allTime),
-            ],
+          // The tabs line up with the list's column on a wide window.
+          bottom: _ColumnWidthTabBar(
+            TabBar(
+              tabs: [
+                Tab(text: l10n.upcoming),
+                Tab(text: l10n.allTime),
+              ],
+            ),
           ),
         ),
         body: scheduledTransactionsAsync.when(
           data: (transactions) {
             if (transactions.isEmpty) {
+              // Scrolls on a short window.
               return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      AppIcons.calendar,
-                      size: 64,
-                      color: Theme.of(context).disabledColor,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.noScheduledTransactions,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.createScheduledTransactionDescription,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        AppIcons.calendar,
+                        size: 64,
+                        color: Theme.of(context).disabledColor,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.noScheduledTransactions,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.createScheduledTransactionDescription,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
                 ),
               );
             }
@@ -109,6 +117,7 @@ class ScheduledTransactionsScreen extends ConsumerWidget {
             return Center(child: Text(l10n.errorOccurred));
           },
         ),
+        floatingActionButtonLocation: const ContentEndFloatFabLocation(),
         floatingActionButton: FloatingActionButton(
           heroTag: 'scheduled-transactions-fab',
           onPressed: () {
@@ -146,32 +155,39 @@ class _TransactionList extends ConsumerWidget {
       return Center(child: Text(l10n.noTransactions));
     }
 
-    return ListView.builder(
-      itemCount: transactions.length,
-      itemBuilder: (context, index) {
-        final transaction = transactions[index];
-        return ScheduledTransactionListItem(
-          transaction: transaction,
-          payeeName: payeeMap?[transaction.payeeId],
-          categoryName: categoryMap?[transaction.categoryId],
-          accountName: accountMap?[transaction.accountId],
-          currencyCode: accountCurrencies[transaction.accountId],
-          accountClosed: closedAccountIds.contains(transaction.accountId),
-          onTap: () {
-            context.pushNamed(
-              'edit-scheduled-transaction',
-              pathParameters: {'id': transaction.id},
-            );
-          },
-          onSkip: () => _run(
-            context,
-            () => ref
-                .read(scheduledTransactionControllerProvider)
-                .skipScheduledTransaction(transaction.id),
-          ),
-          onDelete: () => _confirmDelete(context, ref, transaction.id),
-        );
-      },
+    // The gutter is part of the list's padding, so the whole width scrolls
+    // and the scrollbar stays at the window's edge.
+    return ContentWidthBuilder(
+      builder: (context, gutter) => ListView.builder(
+        padding: EdgeInsets.symmetric(
+          horizontal: gutter,
+        ).plusSafeBottom(context),
+        itemCount: transactions.length,
+        itemBuilder: (context, index) {
+          final transaction = transactions[index];
+          return ScheduledTransactionListItem(
+            transaction: transaction,
+            payeeName: payeeMap?[transaction.payeeId],
+            categoryName: categoryMap?[transaction.categoryId],
+            accountName: accountMap?[transaction.accountId],
+            currencyCode: accountCurrencies[transaction.accountId],
+            accountClosed: closedAccountIds.contains(transaction.accountId),
+            onTap: () {
+              context.pushNamed(
+                'edit-scheduled-transaction',
+                pathParameters: {'id': transaction.id},
+              );
+            },
+            onSkip: () => _run(
+              context,
+              () => ref
+                  .read(scheduledTransactionControllerProvider)
+                  .skipScheduledTransaction(transaction.id),
+            ),
+            onDelete: () => _confirmDelete(context, ref, transaction.id),
+          );
+        },
+      ),
     );
   }
 
@@ -224,4 +240,18 @@ class _TransactionList extends ConsumerWidget {
       messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
+}
+
+/// [tabBar] at the width of the content column, centered.
+class _ColumnWidthTabBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  const _ColumnWidthTabBar(this.tabBar);
+
+  final TabBar tabBar;
+
+  @override
+  Size get preferredSize => tabBar.preferredSize;
+
+  @override
+  Widget build(BuildContext context) => ContentWidth(child: tabBar);
 }

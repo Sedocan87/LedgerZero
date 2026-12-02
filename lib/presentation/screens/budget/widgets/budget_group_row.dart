@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/app/theme.dart';
@@ -40,63 +42,71 @@ class BudgetGroupRow extends ConsumerWidget {
     final fmt = ref.watch(appFormatterProvider);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Row(
-      children: [
-        if (title != null) ...[
-          Icon(
-            Icons.visibility_off_outlined,
-            size: 16,
-            color: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 6),
-        ],
-        Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title ?? group.name,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: scheme.onSurface,
+    // The rows' Available column; on a narrow window at a large text size
+    // at most half the row, with the amount scaled down to fit (the rows
+    // move their amounts under the name then).
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          if (title != null) ...[
+            Icon(
+              Icons.visibility_off_outlined,
+              size: 16,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title ?? group.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
-              // How money budgeted here reaches the savings accounts.
-              if (group.id == savingsGroupId)
-                const InfoButton(HelpTopic.saving),
-              // What the credit cards' payment categories do.
-              if (group.id == CardPayments.groupId)
-                const InfoButton(HelpTopic.cardPayments),
-            ],
+                // How money budgeted here reaches the savings accounts.
+                if (group.id == savingsGroupId)
+                  const InfoButton(HelpTopic.saving),
+                // What the credit cards' payment categories do.
+                if (group.id == CardPayments.groupId)
+                  const InfoButton(HelpTopic.cardPayments),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: BudgetColumns.gap),
-        SizedBox(
-          width: BudgetColumns.availableWidth(context, fmt),
-          child: Padding(
-            padding: const EdgeInsets.only(right: BudgetColumns.pillPadding),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: AmountText(
-                available,
-                amountContext: AmountContext.available,
-                maxLines: 1,
-                style: BudgetColumns.pillStyle(theme).copyWith(
-                  color: available < 0
-                      ? AppSemanticColors.of(context).error
-                      : scheme.onSurfaceVariant,
+          const SizedBox(width: BudgetColumns.gap),
+          SizedBox(
+            width: math.min(
+              BudgetColumns.availableWidth(context, fmt),
+              constraints.maxWidth / 2,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(right: BudgetColumns.pillPadding),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: AmountText(
+                  available,
+                  amountContext: AmountContext.available,
+                  maxLines: 1,
+                  style: BudgetColumns.pillStyle(theme).copyWith(
+                    color: available < 0
+                        ? AppSemanticColors.of(context).error
+                        : scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

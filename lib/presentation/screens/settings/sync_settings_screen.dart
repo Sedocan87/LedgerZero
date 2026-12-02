@@ -14,6 +14,7 @@ import 'package:ledger_zero/presentation/screens/settings/sync/sync_conflicts_sc
 import 'package:share_plus/share_plus.dart';
 import 'package:ledger_zero/presentation/widgets/sync/sync_status_indicator.dart';
 import 'package:ledger_zero/presentation/screens/settings/sync_tutorial_manager.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 
 class SyncSettingsScreen extends ConsumerStatefulWidget {
   const SyncSettingsScreen({super.key});
@@ -86,7 +87,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
         title: Text(l10n.syncSettings),
         actions: const [InfoButton(HelpTopic.sync)],
       ),
-      body: ListView(
+      body: CenteredListView(
         padding: const EdgeInsets.all(16.0),
         children: [
           // Provider Selection
@@ -195,6 +196,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(title),
         content: Text(message),
         actions: [
@@ -377,6 +379,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.syncJoinExistingDataTitle),
         content: Text(
           l10n.syncJoinExistingDataMessage(
@@ -512,6 +515,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
                         final skip = await showDialog<bool>(
                           context: context,
                           builder: (dialogContext) => AlertDialog(
+                            scrollable: true,
                             content: Text(l10n.syncQuarantineSkipConfirm),
                             actions: [
                               TextButton(

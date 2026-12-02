@@ -1,10 +1,12 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:ledger_zero/app/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/core/money/money.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
+import 'package:ledger_zero/presentation/widgets/charts/chart_height.dart';
 
 /// Bar chart of amounts (minor units) per label.
 ///
@@ -12,6 +14,8 @@ import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 class SimpleBarChart extends ConsumerWidget {
   /// Label -> amount in minor units.
   final Map<String, int> data;
+
+  /// The height on a phone; a wider chart grows ([chartHeight]).
   final double height;
   final Color barColor;
   final Color labelColor;
@@ -72,7 +76,7 @@ class SimpleBarChart extends ConsumerWidget {
           label: l10n.chartBarSemantics(semanticDescription),
           excludeSemantics: true,
           child: SizedBox(
-            height: height,
+            height: chartHeight(context, constraints.maxWidth, base: height),
             width: constraints.maxWidth,
             child: RepaintBoundary(
               child: CustomPaint(
@@ -156,7 +160,10 @@ class BarChartPainter extends CustomPainter {
           entry.value,
           currencyCode: currencyCode,
         ),
+        // Painted text inherits nothing: name the app's font, or the
+        // label falls back to the platform's.
         style: TextStyle(
+          fontFamily: AppTextStyles.fontFamily,
           color: labelColor,
           fontSize: 10,
           fontWeight: FontWeight.bold,
@@ -227,7 +234,11 @@ TextPainter fitBarLabel(
   TextPainter painter(double size, int maxLines) => TextPainter(
     text: TextSpan(
       text: text,
-      style: TextStyle(color: color, fontSize: size),
+      style: TextStyle(
+        fontFamily: AppTextStyles.fontFamily,
+        color: color,
+        fontSize: size,
+      ),
     ),
     textDirection: ui.TextDirection.ltr,
     textAlign: TextAlign.center,
@@ -241,7 +252,10 @@ TextPainter fitBarLabel(
       final p = TextPainter(
         text: TextSpan(
           text: word,
-          style: TextStyle(fontSize: size),
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: size,
+          ),
         ),
         textDirection: ui.TextDirection.ltr,
       )..layout();

@@ -14,7 +14,7 @@ minute; the third needs an Android emulator (v1 is Android only).
 localisations are up to date with no untranslated messages, runs
 `flutter analyze`, runs `flutter test` (perf tests skipped) and prints a
 summary. `bash tool/check.sh --perf` also runs the perf guards. The host
-suite currently has about 1,700 unit and widget tests.
+suite currently has about 2,450 unit and widget tests.
 
 ## Device rule
 
@@ -61,6 +61,55 @@ Principles:
   out (see `dbTestWidgets` in the screen tests and `unmount` in
   `test/presentation/router/app_router_test.dart`).
 
+- **Window sizes.** A widget test runs at 800 x 600, which is the medium
+  width class (navigation rail). `test/helpers/window_size.dart` has
+  `setWindowSize(tester, size)` and `TestWindows`: phone 360 x 780, phone
+  in landscape 780 x 360, a small split-screen window 400 x 320, the
+  foldables 802 x 802 and 1024 x 768, tablets 1024 x 640 and 1280 x 800.
+  Every screen has an `adaptive_*_test.dart` next to its other tests: no
+  exception at any size in `TestWindows.all`, the content column capped
+  and centered at tablet size, a resize in the middle (the same State
+  object, scroll offset and typed text afterwards), 200 % text.
+
+### Looking at the screens without a device
+
+`test/tool/adaptive_shots_test.dart` boots the whole app with the demo
+household (`lib/demo/`) and saves the tabs and 26 further screens as PNGs
+at each window size, with the app's font and real shadows. It is skipped
+unless `SHOTS_OUT` is set:
+
+```bash
+flutter test test/tool/adaptive_shots_test.dart --update-goldens \
+  --dart-define=SHOTS_OUT=/absolute/folder \
+  --dart-define=SHOTS_SIZES=tablet,fold11,phone   # optional; default: all
+  # also: SHOTS_THEME=dark, SHOTS_RATIO=2
+```
+
+It prints the exceptions (overflows) it met per screen. One symbol in the
+user guide comes out as a box: the app's font lacks it and tests have no
+fallback font. There is no status bar. Rendering the phone size on two
+commits and comparing the files shows whether a change is visible on a
+phone.
+
+`test/tool/store_shots_test.dart` is the same idea for the large-screen
+store screenshots: the dark theme at three pixels per dp, 24 dp left free
+for a status bar, the five screens of the set at 802 x 802, 1024 x 768,
+960 x 600 and 1280 x 800, and two phone-shaped captures for the foldable's
+outer screen. Both scripts start the app through
+`test/tool/demo_app_harness.dart`.
+
+```bash
+K=../StoreScreenshotKit/examples/ledgerzero
+flutter test test/tool/store_shots_test.dart --update-goldens \
+  --dart-define=SHOTS_OUT=$(cd $K && pwd)/raw_large
+(cd $K && python3 render_large.py)     # writes out_large/ and checks sizes
+```
+
+Text that the app paints itself (`TextPainter` in the charts) must name
+the app's font (`AppTextStyles.fontFamily`): painted text inherits no
+style, and without a family it is drawn in the phone's font on a device
+and as boxes here.
+
 What is covered where (main areas):
 
 | Area | Tests |
@@ -78,6 +127,7 @@ What is covered where (main areas):
 | Sync format v2, conflict resolution, multi-device simulation | `test/services/sync/` |
 | Router gates (onboarding, lock, deep links) and app boot | `test/presentation/router/`, `test/app/` |
 | Screens and widgets | `test/presentation/` |
+| Large screens: rail, content width, resize, keyboard and mouse | `test/**/adaptive_*_test.dart`, `test/app/escape_back_test.dart` |
 | Localisation completeness, German layout, hard-coded text, no claims of an encrypted database or a master password | `test/l10n/` |
 
 ### Schema migration tests

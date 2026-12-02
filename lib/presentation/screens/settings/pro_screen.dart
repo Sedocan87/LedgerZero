@@ -7,7 +7,9 @@ import 'package:ledger_zero/app/theme.dart';
 import 'package:ledger_zero/core/constants/pro_features.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/pro_provider.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/presentation/screens/settings/widgets/settings_icon.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/pro_gate.dart';
 
 /// LedgerZero Pro: what it unlocks, the one-time purchase through Google
@@ -84,82 +86,85 @@ class _ProScreenState extends ConsumerState<ProScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.proTitle)),
-      // The purchase stays in view below the list.
+      // The purchase stays in view below the list, in line with it.
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (pro.unlocked) ...[
-                Container(
-                  key: const Key('pro.unlocked'),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: semantic.success.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.check_circle, color: semantic.success),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          l10n.proUnlocked,
-                          style: theme.textTheme.titleSmall,
+        child: ContentWidth(
+          heightFactor: 1,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (pro.unlocked) ...[
+                  Container(
+                    key: const Key('pro.unlocked'),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: semantic.success.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle, color: semantic.success),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            l10n.proUnlocked,
+                            style: theme.textTheme.titleSmall,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                if (feature != null || widget.next != null) ...[
-                  const SizedBox(height: 16),
+                  if (feature != null || widget.next != null) ...[
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      key: const Key('pro.continue'),
+                      onPressed: _continue,
+                      child: Text(l10n.proContinue),
+                    ),
+                  ],
+                ] else ...[
+                  if (pro.pending)
+                    _Note(key: const Key('pro.pending'), text: l10n.proPending),
+                  if (pro.storeAvailable == false)
+                    _Note(
+                      key: const Key('pro.unavailable'),
+                      text: l10n.proStoreUnavailable,
+                    ),
                   FilledButton(
-                    key: const Key('pro.continue'),
-                    onPressed: _continue,
-                    child: Text(l10n.proContinue),
+                    key: const Key('pro.buy'),
+                    onPressed: pro.busy || pro.pending ? null : controller.buy,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    child: pro.busy
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(
+                            pro.price == null
+                                ? l10n.proBuyNoPrice
+                                : l10n.proBuy(pro.price!),
+                          ),
                   ),
                 ],
-              ] else ...[
-                if (pro.pending)
-                  _Note(key: const Key('pro.pending'), text: l10n.proPending),
-                if (pro.storeAvailable == false)
-                  _Note(
-                    key: const Key('pro.unavailable'),
-                    text: l10n.proStoreUnavailable,
+                if (!pro.unlocked || pro.unlockedForDevelopment) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    key: const Key('pro.restore'),
+                    onPressed: pro.busy ? null : controller.restore,
+                    child: Text(l10n.proRestore),
                   ),
-                FilledButton(
-                  key: const Key('pro.buy'),
-                  onPressed: pro.busy || pro.pending ? null : controller.buy,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                  ),
-                  child: pro.busy
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(
-                          pro.price == null
-                              ? l10n.proBuyNoPrice
-                              : l10n.proBuy(pro.price!),
-                        ),
-                ),
+                ],
               ],
-              if (!pro.unlocked || pro.unlockedForDevelopment) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  key: const Key('pro.restore'),
-                  onPressed: pro.busy ? null : controller.restore,
-                  child: Text(l10n.proRestore),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
-      body: ListView(
+      body: CenteredListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           Icon(Icons.workspace_premium, size: 48, color: scheme.primary),

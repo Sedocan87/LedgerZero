@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,8 @@ import 'package:ledger_zero/presentation/providers/data_providers.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/presentation/screens/import/import_undo_dialog.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/services/csv/csv_import_service.dart';
 import 'package:ledger_zero/services/import/import_undo_service.dart';
 import 'package:ledger_zero/services/import/transaction_import_service.dart';
@@ -268,299 +272,346 @@ class _ImportConfirmationScreenState
       children: [
         Scaffold(
           appBar: AppBar(title: Text(l10n.confirmImport)),
-          body: Column(
+          // The account choice and the banners stay above the rows, the
+          // Import bar below them. On a short window (a phone in landscape,
+          // split screen) the top part scrolls in what the rows and the
+          // bar leave; on a phone in portrait there is room and nothing
+          // changes.
+          body: CustomMultiChildLayout(
+            delegate: _ReviewLayout(),
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.confirmImportDescription,
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    if (accounts == null)
-                      const LinearProgressIndicator()
-                    else if (accounts.isEmpty)
-                      Text(l10n.createFirstAccountMessage)
-                    else
-                      DropdownButtonFormField<String>(
-                        key: const Key('import_account'),
-                        isExpanded: true,
-                        initialValue: _accountId,
-                        hint: Text(l10n.selectAccount),
-                        items: [
-                          if (_fileAccountNames.isNotEmpty)
-                            DropdownMenuItem(
-                              value: importAccountFromFileValue,
-                              child: Text(
-                                l10n.importAccountFromFile(
-                                  _fileAccountNames.join(', '),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          for (final a in accounts)
-                            DropdownMenuItem(value: a.id, child: Text(a.name)),
-                        ],
-                        onChanged: busy ? null : _selectAccount,
-                        decoration: InputDecoration(labelText: l10n.account),
-                      ),
-                    if (accounts != null &&
-                        accounts.isNotEmpty &&
-                        unknownAccounts.isNotEmpty)
-                      _Banner(
-                        key: const Key('import_unknown_accounts'),
-                        text: _fileAccountNames.isEmpty
-                            ? l10n.importUnknownAccountsNone(
-                                unknownAccounts.join(', '),
-                              )
-                            : l10n.importUnknownAccountsPartial(
-                                unknownAccounts.join(', '),
-                                _unknownRowCount,
-                              ),
-                      ),
-                    if (duplicateCount > 0)
-                      _Banner(text: l10n.deduplicationComplete(duplicateCount)),
-                    if (possibleCount > 0)
-                      _Banner(
-                        text: l10n.importPossibleDuplicatesNearby(
-                          possibleCount,
-                          CsvImportService.possibleDuplicateWindowDays,
-                        ),
-                      ),
-                    if (unmatchedCount > 0)
-                      _Banner(
-                        text: l10n.importUnmatchedCategories(unmatchedCount),
-                      ),
-                    if (transferCount > 0)
-                      _Banner(
-                        text: l10n.importTransferLegs(transferCount),
-                        warning: false,
-                      ),
-                    for (final o in overlaps)
-                      _Banner(
-                        key: Key('import_before_start_${o.account.id}'),
-                        text: l10n.importRowsBeforeAccountStart(
-                          o.rowIndexes.length,
-                          o.account.name,
-                          fmt.formatDate(o.start),
-                          fmt.formatMoney(
-                            o.account.startingBalance,
-                            currencyCode: o.account.currency,
-                          ),
-                        ),
-                      ),
-                    if (overlaps.isNotEmpty)
-                      CheckboxListTile(
-                        key: const Key('import_adjust_starting_balance'),
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        value: _adjustStartingBalances,
-                        onChanged: busy
-                            ? null
-                            : (v) => setState(
-                                () => _adjustStartingBalances = v ?? false,
-                              ),
-                        title: Text(
-                          overlaps.length == 1
-                              ? l10n.importAdjustStartingBalance(
-                                  fmt.formatMoney(
-                                    overlaps.single.account.balance,
-                                    currencyCode:
-                                        overlaps.single.account.currency,
-                                  ),
-                                )
-                              : l10n.importAdjustStartingBalances,
-                        ),
-                        subtitle: Text(
-                          [
-                            for (final o in overlaps)
-                              l10n.importStartingBalanceChange(
-                                o.account.name,
-                                fmt.formatMoney(
-                                  o.account.startingBalance,
-                                  currencyCode: o.account.currency,
-                                ),
-                                fmt.formatMoney(
-                                  o.adjustedStartingBalance,
-                                  currencyCode: o.account.currency,
-                                ),
-                              ),
-                          ].join('\n'),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _transactions.length,
-                  itemBuilder: (context, index) {
-                    final tx = _transactions[index];
-                    final category = tx.categoryId == null
-                        ? null
-                        : categoryNames[tx.categoryId];
-                    final leftOut = _isLeftOut(tx);
-                    final flagged =
-                        leftOut || tx.isDuplicate || tx.isPossibleDuplicate;
-                    return CheckboxListTile(
-                      value: tx.isSelected && !leftOut,
-                      onChanged: busy || leftOut
-                          ? null
-                          : (v) => _toggleSelection(index),
-                      tileColor: flagged
-                          ? theme.colorScheme.errorContainer.withValues(
-                              alpha: 0.3,
-                            )
-                          : null,
-                      title: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              tx.payeeName ??
-                                  (tx.transferAccountName != null
-                                      ? l10n.labelValue(
-                                          l10n.transfer,
-                                          tx.transferAccountName!,
-                                        )
-                                      : l10n.unknownPayee),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Text(
-                            fmt.formatMoney(tx.amount, currencyCode: currency),
-                            style: TextStyle(
-                              color: tx.amount < 0
-                                  ? AppSemanticColors.of(context).expense
-                                  : AppSemanticColors.of(context).income,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            fromFile && tx.accountName != null
-                                ? l10n.labelValue(
-                                    fmt.formatDate(tx.date),
-                                    tx.accountName!,
-                                  )
-                                : fmt.formatDate(tx.date),
-                          ),
-                          if (leftOut)
-                            Text(
-                              tx.accountName == null
-                                  ? l10n.importRowNoAccount
-                                  : l10n.importRowAccountNotFound(
-                                      tx.accountName!,
-                                    ),
-                              style: TextStyle(
-                                color: theme.colorScheme.error,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          if (category != null) Text(category),
-                          if (tx.hasUnmatchedCategory)
-                            Text(
-                              l10n.importCategoryNotFound(
-                                tx.categoryName!.trim(),
-                              ),
-                              style: TextStyle(
-                                color: theme.colorScheme.error,
-                                fontSize: 12,
-                              ),
-                            ),
-                          if (tx.isDuplicate)
-                            Text(
-                              l10n.duplicateWarning,
-                              style: TextStyle(
-                                color: theme.colorScheme.error,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          if (tx.isPossibleDuplicate)
-                            Text(
-                              tx.possibleDuplicatePayee == null
-                                  ? l10n.importPossibleDuplicateOfNoPayee(
-                                      fmt.formatDate(
-                                        tx.possibleDuplicateDate ?? tx.date,
-                                      ),
-                                    )
-                                  : l10n.importPossibleDuplicateOf(
-                                      tx.possibleDuplicatePayee!,
-                                      fmt.formatDate(
-                                        tx.possibleDuplicateDate ?? tx.date,
-                                      ),
-                                    ),
-                              style: TextStyle(
-                                color: theme.colorScheme.error,
-                                fontSize: 12,
-                              ),
-                            ),
-                        ],
-                      ),
-                      secondary: flagged || tx.hasUnmatchedCategory
-                          ? Icon(
-                              Icons.warning,
-                              color: AppSemanticColors.of(context).warning,
-                            )
-                          : const Icon(Icons.receipt),
-                    );
-                  },
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(16.0),
-                color: theme.colorScheme.surfaceContainerHighest,
-                child: Row(
-                  children: [
-                    Expanded(
+              LayoutId(
+                id: _ReviewSlot.header,
+                child: SingleChildScrollView(
+                  child: ContentWidth(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            l10n.importSelectedCount(selected.length),
-                            style: theme.textTheme.titleMedium,
+                            l10n.confirmImportDescription,
+                            style: theme.textTheme.bodyLarge,
                           ),
-                          Text(
-                            l10n.labelValue(
-                              l10n.total,
-                              fmt.formatMoney(total, currencyCode: currency),
+                          const SizedBox(height: 12),
+                          if (accounts == null)
+                            const LinearProgressIndicator()
+                          else if (accounts.isEmpty)
+                            Text(l10n.createFirstAccountMessage)
+                          else
+                            DropdownButtonFormField<String>(
+                              key: const Key('import_account'),
+                              isExpanded: true,
+                              initialValue: _accountId,
+                              hint: Text(l10n.selectAccount),
+                              items: [
+                                if (_fileAccountNames.isNotEmpty)
+                                  DropdownMenuItem(
+                                    value: importAccountFromFileValue,
+                                    child: Text(
+                                      l10n.importAccountFromFile(
+                                        _fileAccountNames.join(', '),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                for (final a in accounts)
+                                  DropdownMenuItem(
+                                    value: a.id,
+                                    child: Text(a.name),
+                                  ),
+                              ],
+                              onChanged: busy ? null : _selectAccount,
+                              decoration: InputDecoration(
+                                labelText: l10n.account,
+                              ),
                             ),
+                          if (accounts != null &&
+                              accounts.isNotEmpty &&
+                              unknownAccounts.isNotEmpty)
+                            _Banner(
+                              key: const Key('import_unknown_accounts'),
+                              text: _fileAccountNames.isEmpty
+                                  ? l10n.importUnknownAccountsNone(
+                                      unknownAccounts.join(', '),
+                                    )
+                                  : l10n.importUnknownAccountsPartial(
+                                      unknownAccounts.join(', '),
+                                      _unknownRowCount,
+                                    ),
+                            ),
+                          if (duplicateCount > 0)
+                            _Banner(
+                              text: l10n.deduplicationComplete(duplicateCount),
+                            ),
+                          if (possibleCount > 0)
+                            _Banner(
+                              text: l10n.importPossibleDuplicatesNearby(
+                                possibleCount,
+                                CsvImportService.possibleDuplicateWindowDays,
+                              ),
+                            ),
+                          if (unmatchedCount > 0)
+                            _Banner(
+                              text: l10n.importUnmatchedCategories(
+                                unmatchedCount,
+                              ),
+                            ),
+                          if (transferCount > 0)
+                            _Banner(
+                              text: l10n.importTransferLegs(transferCount),
+                              warning: false,
+                            ),
+                          for (final o in overlaps)
+                            _Banner(
+                              key: Key('import_before_start_${o.account.id}'),
+                              text: l10n.importRowsBeforeAccountStart(
+                                o.rowIndexes.length,
+                                o.account.name,
+                                fmt.formatDate(o.start),
+                                fmt.formatMoney(
+                                  o.account.startingBalance,
+                                  currencyCode: o.account.currency,
+                                ),
+                              ),
+                            ),
+                          if (overlaps.isNotEmpty)
+                            CheckboxListTile(
+                              key: const Key('import_adjust_starting_balance'),
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              value: _adjustStartingBalances,
+                              onChanged: busy
+                                  ? null
+                                  : (v) => setState(
+                                      () =>
+                                          _adjustStartingBalances = v ?? false,
+                                    ),
+                              title: Text(
+                                overlaps.length == 1
+                                    ? l10n.importAdjustStartingBalance(
+                                        fmt.formatMoney(
+                                          overlaps.single.account.balance,
+                                          currencyCode:
+                                              overlaps.single.account.currency,
+                                        ),
+                                      )
+                                    : l10n.importAdjustStartingBalances,
+                              ),
+                              subtitle: Text(
+                                [
+                                  for (final o in overlaps)
+                                    l10n.importStartingBalanceChange(
+                                      o.account.name,
+                                      fmt.formatMoney(
+                                        o.account.startingBalance,
+                                        currencyCode: o.account.currency,
+                                      ),
+                                      fmt.formatMoney(
+                                        o.adjustedStartingBalance,
+                                        currencyCode: o.account.currency,
+                                      ),
+                                    ),
+                                ].join('\n'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              LayoutId(
+                id: _ReviewSlot.rows,
+                // The gutter is part of the list's padding, so the whole
+                // width scrolls and the scrollbar stays at the window's
+                // edge.
+                child: ContentWidthBuilder(
+                  builder: (context, gutter) => ListView.builder(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: gutter,
+                    ).plusSafeBottom(context),
+                    itemCount: _transactions.length,
+                    itemBuilder: (context, index) {
+                      final tx = _transactions[index];
+                      final category = tx.categoryId == null
+                          ? null
+                          : categoryNames[tx.categoryId];
+                      final leftOut = _isLeftOut(tx);
+                      final flagged =
+                          leftOut || tx.isDuplicate || tx.isPossibleDuplicate;
+                      return CheckboxListTile(
+                        value: tx.isSelected && !leftOut,
+                        onChanged: busy || leftOut
+                            ? null
+                            : (v) => _toggleSelection(index),
+                        tileColor: flagged
+                            ? theme.colorScheme.errorContainer.withValues(
+                                alpha: 0.3,
+                              )
+                            : null,
+                        title: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                tx.payeeName ??
+                                    (tx.transferAccountName != null
+                                        ? l10n.labelValue(
+                                            l10n.transfer,
+                                            tx.transferAccountName!,
+                                          )
+                                        : l10n.unknownPayee),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Text(
+                              fmt.formatMoney(
+                                tx.amount,
+                                currencyCode: currency,
+                              ),
+                              style: TextStyle(
+                                color: tx.amount < 0
+                                    ? AppSemanticColors.of(context).expense
+                                    : AppSemanticColors.of(context).income,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fromFile && tx.accountName != null
+                                  ? l10n.labelValue(
+                                      fmt.formatDate(tx.date),
+                                      tx.accountName!,
+                                    )
+                                  : fmt.formatDate(tx.date),
+                            ),
+                            if (leftOut)
+                              Text(
+                                tx.accountName == null
+                                    ? l10n.importRowNoAccount
+                                    : l10n.importRowAccountNotFound(
+                                        tx.accountName!,
+                                      ),
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            if (category != null) Text(category),
+                            if (tx.hasUnmatchedCategory)
+                              Text(
+                                l10n.importCategoryNotFound(
+                                  tx.categoryName!.trim(),
+                                ),
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            if (tx.isDuplicate)
+                              Text(
+                                l10n.duplicateWarning,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            if (tx.isPossibleDuplicate)
+                              Text(
+                                tx.possibleDuplicatePayee == null
+                                    ? l10n.importPossibleDuplicateOfNoPayee(
+                                        fmt.formatDate(
+                                          tx.possibleDuplicateDate ?? tx.date,
+                                        ),
+                                      )
+                                    : l10n.importPossibleDuplicateOf(
+                                        tx.possibleDuplicatePayee!,
+                                        fmt.formatDate(
+                                          tx.possibleDuplicateDate ?? tx.date,
+                                        ),
+                                      ),
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                        secondary: flagged || tx.hasUnmatchedCategory
+                            ? Icon(
+                                Icons.warning,
+                                color: AppSemanticColors.of(context).warning,
+                              )
+                            : const Icon(Icons.receipt),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              // The bar runs across the window; its content lines up with
+              // the column of rows.
+              LayoutId(
+                id: _ReviewSlot.bar,
+                child: Container(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: ContentWidth(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.importSelectedCount(selected.length),
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                                Text(
+                                  l10n.labelValue(
+                                    l10n.total,
+                                    fmt.formatMoney(
+                                      total,
+                                      currencyCode: currency,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: _isImporting
+                                ? null
+                                : () => Navigator.pop(context),
+                            child: Text(l10n.cancel),
+                          ),
+                          const SizedBox(width: 16),
+                          FilledButton(
+                            onPressed:
+                                selected.isNotEmpty &&
+                                    !busy &&
+                                    _defaultAccountId != null
+                                ? () => _performImport(
+                                    selected,
+                                    _defaultAccountId!,
+                                    adjustStartingBalances:
+                                        overlaps.isNotEmpty &&
+                                        _adjustStartingBalances,
+                                  )
+                                : null,
+                            child: Text(l10n.import),
                           ),
                         ],
                       ),
                     ),
-                    OutlinedButton(
-                      onPressed: _isImporting
-                          ? null
-                          : () => Navigator.pop(context),
-                      child: Text(l10n.cancel),
-                    ),
-                    const SizedBox(width: 16),
-                    FilledButton(
-                      onPressed:
-                          selected.isNotEmpty &&
-                              !busy &&
-                              _defaultAccountId != null
-                          ? () => _performImport(
-                              selected,
-                              _defaultAccountId!,
-                              adjustStartingBalances:
-                                  overlaps.isNotEmpty &&
-                                  _adjustStartingBalances,
-                            )
-                          : null,
-                      child: Text(l10n.import),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -715,4 +766,38 @@ class _Banner extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _ReviewSlot { header, rows, bar }
+
+/// The review's parts from top to bottom: the header (account choice and
+/// banners) at its own height, the rows in what is left, the Import bar
+/// at the bottom. The header gets no more than leaves [minRowsHeight] for
+/// the rows, and scrolls within that.
+class _ReviewLayout extends MultiChildLayoutDelegate {
+  /// About one row: enough to see that there are rows and to scroll them.
+  static const double minRowsHeight = 80;
+
+  @override
+  void performLayout(Size size) {
+    BoxConstraints upTo(double height) => BoxConstraints(
+      minWidth: size.width,
+      maxWidth: size.width,
+      maxHeight: math.max(0, height),
+    );
+    // As in a column: the bar takes the height of its content.
+    final bar = layoutChild(_ReviewSlot.bar, upTo(double.infinity));
+    final header = layoutChild(
+      _ReviewSlot.header,
+      upTo(size.height - bar.height - minRowsHeight),
+    );
+    final rows = math.max(0.0, size.height - header.height - bar.height);
+    layoutChild(_ReviewSlot.rows, BoxConstraints.tight(Size(size.width, rows)));
+    positionChild(_ReviewSlot.header, Offset.zero);
+    positionChild(_ReviewSlot.rows, Offset(0, header.height));
+    positionChild(_ReviewSlot.bar, Offset(0, header.height + rows));
+  }
+
+  @override
+  bool shouldRelayout(_ReviewLayout oldDelegate) => false;
 }

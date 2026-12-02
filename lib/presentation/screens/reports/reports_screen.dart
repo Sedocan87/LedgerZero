@@ -28,6 +28,8 @@ import 'package:ledger_zero/services/reports/report_export_service.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_bar_title.dart';
 import 'package:ledger_zero/presentation/widgets/common/segment_label.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 
 enum ReportType {
   spendingTrends,
@@ -40,6 +42,11 @@ enum ReportType {
 }
 
 enum ExportFormat { csv, pdf, image }
+
+/// The widest the column of report cards gets, gutters included: a little
+/// wider than other screens' [kContentMaxWidth], so charts have room for
+/// their labels.
+const double kReportsMaxWidth = 860;
 
 /// `yyyy-MM-dd` of a calendar day, for machine readable exports.
 String _isoDay(DateTime day) =>
@@ -336,137 +343,143 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: AppBarTitle(l10n.reports),
-        actions: [
-          const ReportCategoryFilter(),
-          IconButton(
-            icon: const Icon(Icons.ios_share),
-            tooltip: l10n.export,
-            onPressed: _showExportDialog,
-          ),
-          const ReportDateSelector(),
-          const SettingsAction(),
-        ],
+      appBar: ContentAlignedAppBar(
+        maxWidth: kReportsMaxWidth,
+        appBar: AppBar(
+          title: AppBarTitle(l10n.reports),
+          actions: [
+            const ReportCategoryFilter(),
+            IconButton(
+              icon: const Icon(Icons.ios_share),
+              tooltip: l10n.export,
+              onPressed: _showExportDialog,
+            ),
+            const ReportDateSelector(),
+            const SettingsAction(),
+          ],
+        ),
       ),
-      body: SingleChildScrollView(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Date Range Capsule Banner
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: scheme.primary.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.date_range_rounded,
-                            size: 16,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              '${fmt.formatDate(dateRange.start)} - ${fmt.formatDate(dateRange.end)}',
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(
-                                    color: scheme.onSurface,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                              textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
+      // The gutter is part of the scroll view's padding, so the whole width
+      // scrolls and the scrollbar stays at the window's edge.
+      body: ContentWidthBuilder(
+        maxWidth: kReportsMaxWidth,
+        builder: (context, gutter) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            16 + gutter,
+            16,
+            16 + gutter,
+            16,
+          ).plusSafeBottom(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Date Range Capsule Banner
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.2),
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  const ReportNotesSection(),
-                  const SizedBox(height: 16),
-
-                  // Spending Trends (Compare Months)
-                  _ReportCard(
-                    title: l10n.spendingTrends,
-                    icon: Icons.trending_up_rounded,
-                    repaintKey: _chartKeys[ReportType.spendingTrends],
-                    child: _SpendingTrendsChart(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.date_range_rounded,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${fmt.formatDate(dateRange.start)} - ${fmt.formatDate(dateRange.end)}',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Spending by Category (Bar Chart)
-                  _ReportCard(
-                    title: l10n.spendingByCategory,
-                    icon: Icons.bar_chart_rounded,
-                    repaintKey: _chartKeys[ReportType.spendingByCategory],
-                    child: _SpendingChart(),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Category Breakdown (Pie Chart)
-                  _ReportCard(
-                    title: l10n.categoryBreakdown,
-                    icon: Icons.pie_chart_outline_rounded,
-                    repaintKey: _chartKeys[ReportType.categoryBreakdown],
-                    child: _CategoryPieChart(),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Income vs Expense
-                  _ReportCard(
-                    title: l10n.incomeVsExpense,
-                    icon: Icons.swap_vert_rounded,
-                    repaintKey: _chartKeys[ReportType.incomeVsExpense],
-                    child: _IncomeExpenseChart(),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Net Worth
-                  _ReportCard(
-                    title: l10n.netWorth,
-                    icon: Icons.account_balance_wallet_outlined,
-                    repaintKey: _chartKeys[ReportType.netWorth],
-                    child: _NetWorthChart(),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Top Payees
-                  _ReportCard(
-                    title: l10n.topPayees,
-                    icon: Icons.storefront_outlined,
-                    repaintKey: _chartKeys[ReportType.topPayees],
-                    child: _TopPayeesList(),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Budget vs Actual
-                  _ReportCard(
-                    title: l10n.budgetVsActual,
-                    icon: Icons.compare_arrows_rounded,
-                    repaintKey: _chartKeys[ReportType.budgetVsActual],
-                    child: const BudgetVsActualChart(),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 16),
+
+              const ReportNotesSection(),
+              const SizedBox(height: 16),
+
+              // Spending Trends (Compare Months)
+              _ReportCard(
+                title: l10n.spendingTrends,
+                icon: Icons.trending_up_rounded,
+                repaintKey: _chartKeys[ReportType.spendingTrends],
+                child: _SpendingTrendsChart(),
+              ),
+              const SizedBox(height: 16),
+
+              // Spending by Category (Bar Chart)
+              _ReportCard(
+                title: l10n.spendingByCategory,
+                icon: Icons.bar_chart_rounded,
+                repaintKey: _chartKeys[ReportType.spendingByCategory],
+                child: _SpendingChart(),
+              ),
+              const SizedBox(height: 16),
+
+              // Category Breakdown (Pie Chart)
+              _ReportCard(
+                title: l10n.categoryBreakdown,
+                icon: Icons.pie_chart_outline_rounded,
+                repaintKey: _chartKeys[ReportType.categoryBreakdown],
+                child: _CategoryPieChart(),
+              ),
+              const SizedBox(height: 16),
+
+              // Income vs Expense
+              _ReportCard(
+                title: l10n.incomeVsExpense,
+                icon: Icons.swap_vert_rounded,
+                repaintKey: _chartKeys[ReportType.incomeVsExpense],
+                child: _IncomeExpenseChart(),
+              ),
+              const SizedBox(height: 16),
+
+              // Net Worth
+              _ReportCard(
+                title: l10n.netWorth,
+                icon: Icons.account_balance_wallet_outlined,
+                repaintKey: _chartKeys[ReportType.netWorth],
+                child: _NetWorthChart(),
+              ),
+              const SizedBox(height: 16),
+
+              // Top Payees
+              _ReportCard(
+                title: l10n.topPayees,
+                icon: Icons.storefront_outlined,
+                repaintKey: _chartKeys[ReportType.topPayees],
+                child: _TopPayeesList(),
+              ),
+              const SizedBox(height: 16),
+
+              // Budget vs Actual
+              _ReportCard(
+                title: l10n.budgetVsActual,
+                icon: Icons.compare_arrows_rounded,
+                repaintKey: _chartKeys[ReportType.budgetVsActual],
+                child: const BudgetVsActualChart(),
+              ),
+              const SizedBox(height: 24),
+            ],
           ),
         ),
       ),

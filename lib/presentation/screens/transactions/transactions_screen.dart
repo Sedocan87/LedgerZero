@@ -12,9 +12,12 @@ import 'package:ledger_zero/presentation/providers/transactions_provider.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/transaction_dialogs.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/pickers.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/screens/transactions/widgets/scroll_when_short.dart';
 import 'package:ledger_zero/presentation/screens/transactions/widgets/transaction_filter_sheet.dart';
 import 'package:ledger_zero/presentation/screens/transactions/widgets/transaction_list_item.dart';
 import 'package:ledger_zero/presentation/screens/transactions/widgets/transaction_list_parts.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/presentation/widgets/common/settings_action.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_bar_title.dart';
 
@@ -194,10 +197,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     TransactionLookups lookups,
   ) {
     return Scaffold(
-      appBar: AppBar(
-        title: _buildAppBarTitle(state, l10n),
-        leading: _buildAppBarLeading(state),
-        actions: _buildAppBarActions(state, state.transactions.asData?.value),
+      appBar: _alignWithColumn(
+        AppBar(
+          title: _buildAppBarTitle(state, l10n),
+          leading: _buildAppBarLeading(state),
+          actions: _buildAppBarActions(state, state.transactions.asData?.value),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.read(_provider.notifier).refresh(),
@@ -209,12 +214,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 final filtered =
                     state.searchQuery.trim().isNotEmpty ||
                     (widget.fixedFilter == null && state.filter.isActive);
-                return TransactionsEmptyState(
-                  filtered: filtered,
-                  onAdd: widget.fixedFilter == null
-                      ? () => context.pushNamed('add-transaction')
-                      : null,
-                  onClearFilters: _clearSearchAndFilter,
+                return ScrollWhenShort(
+                  child: TransactionsEmptyState(
+                    filtered: filtered,
+                    onAdd: widget.fixedFilter == null
+                        ? () => context.pushNamed('add-transaction')
+                        : null,
+                    onClearFilters: _clearSearchAndFilter,
+                  ),
                 );
               }
               final flattened = flattenByDay(transactions, sort: state.sort);
@@ -228,40 +235,48 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               final sortNote = _isDefaultSort(state.sort)
                   ? const <Widget>[]
                   : [_SortNote(sort: state.sort)];
-              return ListView.builder(
-                controller: _scrollController,
-                itemCount: sortNote.length + flattened.length + 1,
-                itemBuilder: (context, rawIndex) {
-                  if (rawIndex < sortNote.length) {
-                    return sortNote[rawIndex];
-                  }
-                  final index = rawIndex - sortNote.length;
-                  if (index == flattened.length) {
-                    return ref.read(_provider.notifier).hasMore
-                        ? const Padding(
-                            padding: EdgeInsets.all(16.0),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        : const SizedBox.shrink();
-                  }
-                  final item = flattened[index];
-                  if (item is DateTime) {
-                    final total = dayTotals[item];
-                    return TransactionDateHeader(
-                      date: item,
-                      total: total?.total,
-                      currencyCode: total?.currency,
+              // The rows, headings and notes stay in a centered column on
+              // wide windows; the gutters scroll with them.
+              return ContentWidthBuilder(
+                builder: (context, gutter) => ListView.builder(
+                  controller: _scrollController,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: gutter,
+                  ).plusSafeBottom(context),
+                  itemCount: sortNote.length + flattened.length + 1,
+                  itemBuilder: (context, rawIndex) {
+                    if (rawIndex < sortNote.length) {
+                      return sortNote[rawIndex];
+                    }
+                    final index = rawIndex - sortNote.length;
+                    if (index == flattened.length) {
+                      return ref.read(_provider.notifier).hasMore
+                          ? const Padding(
+                              padding: EdgeInsets.all(16.0),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          : const SizedBox.shrink();
+                    }
+                    final item = flattened[index];
+                    if (item is DateTime) {
+                      final total = dayTotals[item];
+                      return TransactionDateHeader(
+                        date: item,
+                        total: total?.total,
+                        currencyCode: total?.currency,
+                      );
+                    }
+                    return _buildTransactionItem(
+                      item as Transaction,
+                      lookups,
+                      state,
+                      l10n,
+                      // A hairline between rows; none under a day heading.
+                      showDivider:
+                          index > 0 && flattened[index - 1] is! DateTime,
                     );
-                  }
-                  return _buildTransactionItem(
-                    item as Transaction,
-                    lookups,
-                    state,
-                    l10n,
-                    // A hairline between rows; none under a day heading.
-                    showDivider: index > 0 && flattened[index - 1] is! DateTime,
-                  );
-                },
+                  },
+                ),
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -273,6 +288,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ),
         ),
       ),
+      floatingActionButtonLocation: const ContentEndFloatFabLocation(),
       floatingActionButton: widget.fixedFilter != null
           ? null
           : FloatingActionButton(
@@ -310,12 +326,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               'edit-transaction',
               pathParameters: {'id': tx.id},
             ),
+      // Long press, right click and the menu key start selecting.
       onLongPress: state.isMultiSelectMode
           ? null
           : () {
               ref.read(_provider.notifier).toggleMultiSelectMode();
               ref.read(_provider.notifier).toggleSelection(tx.id);
             },
+      // Delete or Backspace on the focused row: the swipe's path.
+      onDelete: state.isMultiSelectMode ? null : () => _delete([tx.id]),
       onClearStatusChanged: (status) => _guarded(
         (allow) => _service.updateClearingStatus(
           tx.id,
@@ -359,9 +378,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         }
         return false;
       },
-      child: Focus(child: item),
+      child: item,
     );
   }
+
+  /// As a tab, the bar lines up with the list's centered column; as a
+  /// full-screen page (a fixed filter) it keeps its back arrow at the
+  /// window's edge, like every other page above the tabs.
+  PreferredSizeWidget _alignWithColumn(AppBar appBar) =>
+      widget.fixedFilter == null
+      ? ContentAlignedAppBar(appBar: appBar)
+      : appBar;
 
   Widget _buildAppBarTitle(TransactionsState state, AppLocalizations l10n) {
     if (state.isMultiSelectMode) {
@@ -370,15 +397,19 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       );
     }
     if (_isSearchMode) {
-      return TextField(
-        controller: _searchController,
-        autofocus: true,
-        decoration: InputDecoration(
-          hintText: l10n.txSearchHint,
-          border: InputBorder.none,
+      // Not wider than the list's column.
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+        child: TextField(
+          controller: _searchController,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: l10n.txSearchHint,
+            border: InputBorder.none,
+          ),
+          onChanged: (value) =>
+              ref.read(_provider.notifier).updateSearchQuery(value),
         ),
-        onChanged: (value) =>
-            ref.read(_provider.notifier).updateSearchQuery(value),
       );
     }
     return AppBarTitle(widget.fixedFilter?.title ?? l10n.transactions);

@@ -102,7 +102,10 @@ class ScheduledTransactionListItem extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
+              // Both keep their natural width where there is room; on a
+              // narrow row they share it (a third for the category) and
+              // are cut instead of overflowing.
+              Flexible(
                 child: Text(
                   categoryName ?? l10n.none,
                   style: theme.textTheme.bodyMedium,
@@ -110,23 +113,32 @@ class ScheduledTransactionListItem extends ConsumerWidget {
                 ),
               ),
               if (transaction.nextDate != null)
-                Text(
-                  l10n.labelValue(
-                    l10n.nextDate,
-                    fmt.formatDate(transaction.nextDate!),
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    l10n.labelValue(
+                      l10n.nextDate,
+                      fmt.formatDate(transaction.nextDate!),
+                    ),
+                    style: theme.textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  style: theme.textTheme.bodySmall,
                 ),
             ],
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              // A long name is cut instead of overflowing a narrow window.
               if (accountName != null)
-                Text(
-                  accountName!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontStyle: FontStyle.italic,
+                Flexible(
+                  child: Text(
+                    accountName!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               Text(frequencyText, style: theme.textTheme.bodySmall),

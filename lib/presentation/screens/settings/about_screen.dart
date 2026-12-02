@@ -10,6 +10,7 @@ import 'package:ledger_zero/presentation/screens/settings/legal_document_screen.
 import 'package:ledger_zero/services/legal/legal_documents.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:ledger_zero/presentation/screens/settings/external_links.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/presentation/screens/settings/widgets/settings_section.dart';
 import 'package:ledger_zero/presentation/screens/settings/widgets/settings_icon.dart';
 
@@ -150,7 +151,7 @@ class AboutScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.aboutApp(AppConstants.appName))),
-      body: ListView(
+      body: CenteredListView(
         children: [
           ListTile(
             key: const Key('about.version'),

@@ -8,6 +8,8 @@ import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/providers/notification_capture_providers.dart';
 import 'package:ledger_zero/presentation/screens/settings/card_notifications_screen.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/services/notification_capture/notification_capture_channel.dart';
 import 'package:ledger_zero/services/notification_capture/notification_capture_service.dart';
 
@@ -144,6 +146,7 @@ class _CardNotificationLogScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         content: Text(l10n.cardNotificationsLogDeleteConfirm(ids.length)),
         actions: [
           TextButton(
@@ -315,7 +318,7 @@ class _CardNotificationLogScreenState
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : CenteredListView(
               padding: const EdgeInsets.only(bottom: 16),
               children: [
                 if (_error != null)
@@ -420,26 +423,32 @@ class _CardNotificationLogScreenState
             ),
       bottomNavigationBar: _loading || !_entries.any((e) => e.canAdd)
           ? null
+          // In line with the list on a wide window.
           : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Row(
-                  children: [
-                    TextButton(
-                      onPressed: _busy ? null : _selectAll,
-                      child: Text(l10n.cardNotificationsLogSelectAll),
-                    ),
-                    const Spacer(),
-                    FilledButton(
-                      key: const Key('cardNotificationLog.add'),
-                      onPressed: _selected.isEmpty || _busy
-                          ? null
-                          : _addSelected,
-                      child: Text(
-                        l10n.cardNotificationsLogAddSelected(_selected.length),
+              child: ContentWidth(
+                heightFactor: 1,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Row(
+                    children: [
+                      TextButton(
+                        onPressed: _busy ? null : _selectAll,
+                        child: Text(l10n.cardNotificationsLogSelectAll),
                       ),
-                    ),
-                  ],
+                      const Spacer(),
+                      FilledButton(
+                        key: const Key('cardNotificationLog.add'),
+                        onPressed: _selected.isEmpty || _busy
+                            ? null
+                            : _addSelected,
+                        child: Text(
+                          l10n.cardNotificationsLogAddSelected(
+                            _selected.length,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

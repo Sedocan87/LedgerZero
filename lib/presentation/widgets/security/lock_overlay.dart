@@ -51,8 +51,32 @@ class _LockOverlayState extends ConsumerState<LockOverlay>
     return true;
   }
 
+  /// The keyboard focus in the app when it locked; it gets it back after
+  /// the unlock, so Esc, Tab and the tab shortcuts go on where they were
+  /// (excluded from focus, the app dropped it to the window).
+  FocusNode? _focusBeforeLock;
+
+  void _onLockChanged(bool? wasLocked, bool locked) {
+    if (locked) {
+      _focusBeforeLock = FocusManager.instance.primaryFocus;
+      return;
+    }
+    final node = _focusBeforeLock;
+    _focusBeforeLock = null;
+    if (wasLocked != true || node == null) {
+      return;
+    }
+    // After the frame that lets the app take focus again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (node.context?.mounted ?? false) && node.canRequestFocus) {
+        node.requestFocus();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(authProvider.select((s) => s.isRelocked), _onLockChanged);
     final locked = ref.watch(authProvider.select((s) => s.isRelocked));
     return Stack(
       fit: StackFit.expand,

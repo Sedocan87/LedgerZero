@@ -304,6 +304,10 @@ void main() {
     router.routerDelegate.addListener(record);
     addTearDown(() => router.routerDelegate.removeListener(record));
 
+    // Below the fold on a short window: the step is one narrow,
+    // scrolling column.
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.pump();
     await tester.tap(find.text('Continue'));
     for (
       var i = 0;
@@ -349,6 +353,8 @@ void main() {
     final router = c.read(routerProvider);
 
     Future<void> continueToAccountStep() async {
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.pump();
       await tester.tap(find.text('Continue'));
       for (
         var i = 0;

@@ -8,6 +8,8 @@ import 'package:ledger_zero/data/database/connection.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/auth_provider.dart';
 import 'package:ledger_zero/presentation/providers/session_provider.dart';
+import 'package:ledger_zero/presentation/screens/onboarding/onboarding_slides.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/services/security/app_lock_authenticator.dart';
 import 'package:ledger_zero/services/security/external_ui_guard.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -171,48 +173,58 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.setupProtectTitle)),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.setupDeviceHeading,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 16),
-              Text(l10n.setupDeviceExplanation),
-              const SizedBox(height: 16),
-              Text(
-                l10n.dataLossWarning,
-                key: const Key('setup_data_loss_warning'),
-              ),
-              const SizedBox(height: 24),
-              SwitchListTile(
-                key: const Key('setup_app_lock'),
-                secondary: const Icon(Icons.fingerprint),
-                title: Text(l10n.appLockTitle),
-                subtitle: Text(
-                  _canLock ? l10n.appLockSubtitle : l10n.appLockNeedsScreenLock,
+        // The onboarding's column, centered on a wide window; the gutters
+        // are the scroll view's padding, so they scroll too.
+        child: ContentWidthBuilder(
+          maxWidth: kOnboardingMaxWidth + 2 * 24,
+          builder: (context, gutter) => SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: 24 + gutter,
+              vertical: 24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.setupDeviceHeading,
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                value: _useAppLock,
-                onChanged: _canLock && !_isLoading ? _toggleAppLock : null,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _continue,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                const SizedBox(height: 16),
+                Text(l10n.setupDeviceExplanation),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.dataLossWarning,
+                  key: const Key('setup_data_loss_warning'),
                 ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.continueAction),
-              ),
-            ],
+                const SizedBox(height: 24),
+                SwitchListTile(
+                  key: const Key('setup_app_lock'),
+                  secondary: const Icon(Icons.fingerprint),
+                  title: Text(l10n.appLockTitle),
+                  subtitle: Text(
+                    _canLock
+                        ? l10n.appLockSubtitle
+                        : l10n.appLockNeedsScreenLock,
+                  ),
+                  value: _useAppLock,
+                  onChanged: _canLock && !_isLoading ? _toggleAppLock : null,
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _continue,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.continueAction),
+                ),
+              ],
+            ),
           ),
         ),
       ),

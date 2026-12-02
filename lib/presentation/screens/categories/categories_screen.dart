@@ -18,7 +18,9 @@ import 'package:ledger_zero/presentation/providers/data_providers.dart';
 import 'package:ledger_zero/presentation/providers/service_providers.dart';
 import 'package:ledger_zero/presentation/screens/categories/add_edit_category_group_dialog.dart';
 import 'package:ledger_zero/presentation/screens/categories/delete_category_dialog.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -102,6 +104,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
+            scrollable: true,
             title: Text(l10n.deleteNamedTitle(group.name)),
             content: Text(l10n.deleteGroupEmptyConfirmation),
             actions: [
@@ -134,6 +137,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           await showDialog<void>(
             context: context,
             builder: (context) => AlertDialog(
+              scrollable: true,
               title: Text(l10n.deleteCategoryGroup),
               content: Text(l10n.deleteGroupNoOtherGroup),
               actions: [
@@ -355,123 +359,133 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
               ),
             );
           }
-          return ListView.builder(
-            itemCount: filteredGroups.length,
-            itemBuilder: (context, index) {
-              final groupWithCats = filteredGroups[index];
-              return ExpansionTile(
-                key: Key(groupWithCats.group.id),
-                title: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        groupWithCats.group.name,
-                        style: Theme.of(context).textTheme.titleMedium,
+          // One centered column on a wide window; the gutters scroll too.
+          return ContentWidthBuilder(
+            builder: (context, gutter) => ListView.builder(
+              padding: EdgeInsets.symmetric(
+                horizontal: gutter,
+              ).plusSafeBottom(context),
+              itemCount: filteredGroups.length,
+              itemBuilder: (context, index) {
+                final groupWithCats = filteredGroups[index];
+                return ExpansionTile(
+                  key: Key(groupWithCats.group.id),
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          groupWithCats.group.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                    ),
-                    PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert),
-                      onSelected: (value) {
-                        if (value == 'edit') {
-                          showDialog(
-                            context: context,
-                            builder: (context) => AddEditCategoryGroupDialog(
-                              group: groupWithCats.group,
-                            ),
-                          );
-                        } else if (value == 'reorder') {
-                          context.pushNamed(
-                            'reorder-categories',
-                            pathParameters: {'groupId': groupWithCats.group.id},
-                          );
-                        } else if (value == 'delete') {
-                          _deleteGroup(context, ref, groupWithCats.group);
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text(l10n.editCategoryGroup),
-                        ),
-                        PopupMenuItem(
-                          value: 'reorder',
-                          child: Text(l10n.reorderCategories),
-                        ),
-                        if (groupWithCats.group.id != CardPayments.groupId)
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert),
+                        onSelected: (value) {
+                          if (value == 'edit') {
+                            showDialog(
+                              context: context,
+                              builder: (context) => AddEditCategoryGroupDialog(
+                                group: groupWithCats.group,
+                              ),
+                            );
+                          } else if (value == 'reorder') {
+                            context.pushNamed(
+                              'reorder-categories',
+                              pathParameters: {
+                                'groupId': groupWithCats.group.id,
+                              },
+                            );
+                          } else if (value == 'delete') {
+                            _deleteGroup(context, ref, groupWithCats.group);
+                          }
+                        },
+                        itemBuilder: (context) => [
                           PopupMenuItem(
-                            value: 'delete',
-                            child: Text(l10n.delete),
+                            value: 'edit',
+                            child: Text(l10n.editCategoryGroup),
                           ),
-                      ],
-                    ),
-                  ],
-                ),
-                initiallyExpanded: true,
-                children: groupWithCats.categories.map((category) {
-                  return ListTile(
-                    title: Text(
-                      category.name,
-                      style: category.isHidden
-                          ? TextStyle(color: Theme.of(context).disabledColor)
-                          : null,
-                    ),
-                    subtitle: category.isHidden ? Text(l10n.hidden) : null,
-                    leading: CircleAvatar(
-                      backgroundColor: CategoryIconResolver.avatarFor(
-                        color: category.color,
-                        icon: category.icon,
-                        id: category.id,
-                        name: category.name,
+                          PopupMenuItem(
+                            value: 'reorder',
+                            child: Text(l10n.reorderCategories),
+                          ),
+                          if (groupWithCats.group.id != CardPayments.groupId)
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(l10n.delete),
+                            ),
+                        ],
                       ),
-                      child: Icon(
-                        CategoryIconResolver.iconFor(
+                    ],
+                  ),
+                  initiallyExpanded: true,
+                  children: groupWithCats.categories.map((category) {
+                    return ListTile(
+                      title: Text(
+                        category.name,
+                        style: category.isHidden
+                            ? TextStyle(color: Theme.of(context).disabledColor)
+                            : null,
+                      ),
+                      subtitle: category.isHidden ? Text(l10n.hidden) : null,
+                      leading: CircleAvatar(
+                        backgroundColor: CategoryIconResolver.avatarFor(
+                          color: category.color,
                           icon: category.icon,
                           id: category.id,
                           name: category.name,
                         ),
-                        color: Colors.white,
-                      ),
-                    ),
-                    trailing: PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert),
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text(l10n.editCategory),
-                        ),
-                        if (!protectedPayments.contains(category.id))
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text(l10n.delete),
+                        child: Icon(
+                          CategoryIconResolver.iconFor(
+                            icon: category.icon,
+                            id: category.id,
+                            name: category.name,
                           ),
-                      ],
-                      onSelected: (val) {
-                        if (val == 'edit') {
-                          context.pushNamed(
-                            'edit-category',
-                            pathParameters: {'id': category.id},
-                          );
-                        } else if (val == 'delete') {
-                          _deleteCategory(context, ref, category);
-                        }
+                          color: Colors.white,
+                        ),
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert),
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text(l10n.editCategory),
+                          ),
+                          if (!protectedPayments.contains(category.id))
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(l10n.delete),
+                            ),
+                        ],
+                        onSelected: (val) {
+                          if (val == 'edit') {
+                            context.pushNamed(
+                              'edit-category',
+                              pathParameters: {'id': category.id},
+                            );
+                          } else if (val == 'delete') {
+                            _deleteCategory(context, ref, category);
+                          }
+                        },
+                      ),
+                      onTap: () {
+                        context.pushNamed(
+                          'edit-category',
+                          pathParameters: {'id': category.id},
+                        );
                       },
-                    ),
-                    onTap: () {
-                      context.pushNamed(
-                        'edit-category',
-                        pathParameters: {'id': category.id},
-                      );
-                    },
-                  );
-                }).toList(),
-              );
-            },
+                    );
+                  }).toList(),
+                );
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) =>
             LoadErrorView(error: err, stackTrace: stack, compact: true),
       ),
+      // At the column's corner on a wide window.
+      floatingActionButtonLocation: const ContentEndFloatFabLocation(),
       floatingActionButton: FloatingActionButton(
         heroTag: 'categories-fab',
         onPressed: () {

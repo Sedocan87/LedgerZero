@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/help/help_topics.dart';
 
 /// The user guide: every [GuideChapter], numbered. Help sheets open it at
@@ -35,19 +36,22 @@ class _UserGuideScreenState extends State<UserGuideScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.userGuide)),
-      // Not lazy: a chapter must be laid out to scroll to it.
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, chapter) in GuideChapter.values.indexed)
-              UserGuideSection(
-                key: _keys[chapter],
-                title: '${i + 1}. ${chapter.title(l10n)}',
-                content: chapter.body(l10n),
-              ),
-          ],
+      // Not lazy: a chapter must be laid out to scroll to it. A readable
+      // column on a wide window; the gutters scroll with it.
+      body: ContentWidthBuilder(
+        builder: (context, gutter) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16 + gutter, 16, 16 + gutter, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, chapter) in GuideChapter.values.indexed)
+                UserGuideSection(
+                  key: _keys[chapter],
+                  title: '${i + 1}. ${chapter.title(l10n)}',
+                  content: chapter.body(l10n),
+                ),
+            ],
+          ),
         ),
       ),
     );

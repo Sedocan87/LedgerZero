@@ -7,7 +7,9 @@ import 'package:ledger_zero/core/time/calendar_date.dart';
 import 'package:ledger_zero/presentation/providers/budget_provider.dart';
 import 'package:ledger_zero/presentation/providers/data_providers.dart';
 import 'package:ledger_zero/presentation/providers/sync_providers.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/presentation/widgets/common/settings_action.dart';
 import 'package:ledger_zero/presentation/widgets/home/capture_attention_banner.dart';
 import 'package:ledger_zero/presentation/widgets/home/dashboard_stats_widget.dart';
@@ -59,43 +61,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.home),
-        centerTitle: false,
-        actions: const [SettingsAction()],
+      appBar: ContentAlignedAppBar(
+        appBar: AppBar(
+          title: Text(l10n.home),
+          centerTitle: false,
+          actions: const [SettingsAction()],
+        ),
       ),
       body: hasAccountsAsync.when(
         data: (hasAccounts) {
           if (!hasAccounts) {
             return const HomeEmptyState();
           }
+          // One column, centered at the content width on wide windows; the
+          // gutters are the list's padding, so they scroll too.
           return RefreshIndicator(
             onRefresh: _refreshHome,
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      // Card capture that stopped or needs a decision.
-                      const CaptureAttentionBanner(),
-                      const ToBeBudgetedWidget(),
-                      const SizedBox(height: AppSpacing.md),
-                      const DashboardStatsWidget(),
-                      const SizedBox(height: AppSpacing.md),
-                      const RecentTransactionsWidget(),
-                      // Add extra padding at bottom for FAB
-                      const SizedBox(height: 80),
-                    ]),
+            child: ContentWidthBuilder(
+              builder: (context, gutter) => CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.md + gutter,
+                      AppSpacing.md,
+                      AppSpacing.md + gutter,
+                      AppSpacing.md,
+                    ).plusSafeBottom(context),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        // Card capture that stopped or needs a decision.
+                        const CaptureAttentionBanner(),
+                        const ToBeBudgetedWidget(),
+                        const SizedBox(height: AppSpacing.md),
+                        const DashboardStatsWidget(),
+                        const SizedBox(height: AppSpacing.md),
+                        const RecentTransactionsWidget(),
+                        // Add extra padding at bottom for FAB
+                        const SizedBox(height: 80),
+                      ]),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => LoadErrorView(error: err, stackTrace: stack),
       ),
+      // At the column's corner on wide windows (endFloat on a phone).
+      floatingActionButtonLocation: const ContentEndFloatFabLocation(),
       floatingActionButton: hasAccountsAsync.valueOrNull == true
           ? FloatingActionButton.extended(
               heroTag: 'home-fab',

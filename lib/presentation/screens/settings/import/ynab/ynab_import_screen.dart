@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ledger_zero/core/money/currency.dart';
@@ -8,7 +11,12 @@ import 'package:ledger_zero/presentation/providers/budget_currency_provider.dart
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/screens/settings/import/ynab/ynab_import_state.dart';
 import 'package:ledger_zero/presentation/screens/settings/import/ynab/ynab_import_view_model.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/services/import/ynab_data_mapper.dart';
+
+/// The widest a step of the YNAB import gets, except the preview: a short
+/// text over a few buttons (like an onboarding page).
+const double kYnabStepMaxWidth = 560;
 
 class YnabImportScreen extends ConsumerWidget {
   const YnabImportScreen({super.key});
@@ -45,23 +53,45 @@ class YnabImportScreen extends ConsumerWidget {
               ),
           ],
         ),
+        // A centered column on a wide window; the gutter is part of the
+        // step's scroll padding, so the whole width scrolls. The preview
+        // (lists and mappings) takes the full content width; the other
+        // steps are a line or two of text over a few buttons and keep to
+        // a narrower column, so the buttons are not stretched across a
+        // tablet.
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
+          child: ContentWidthBuilder(
+            maxWidth: state.currentStep == YnabImportStep.preview
+                ? kContentMaxWidth
+                : kYnabStepMaxWidth + 32,
+            builder: (context, gutter) => Column(
               children: [
                 Expanded(
-                  child: _buildStepContent(
-                    context,
-                    ref,
-                    l10n,
-                    state,
-                    viewModel,
+                  child: _FillOrScroll(
+                    padding: EdgeInsets.fromLTRB(
+                      16 + gutter,
+                      16,
+                      16 + gutter,
+                      state.error == null ? 16 : 0,
+                    ),
+                    measure: state.currentStep == YnabImportStep.preview,
+                    child: _buildStepContent(
+                      context,
+                      ref,
+                      l10n,
+                      state,
+                      viewModel,
+                    ),
                   ),
                 ),
                 if (state.error != null)
                   Padding(
-                    padding: const EdgeInsets.all(8.0),
+                    padding: EdgeInsets.fromLTRB(
+                      24 + gutter,
+                      8,
+                      24 + gutter,
+                      24,
+                    ),
                     child: Text(
                       _errorText(l10n, state),
                       style: TextStyle(
@@ -198,111 +228,141 @@ class YnabImportScreen extends ConsumerWidget {
     if (state.method == YnabImportMethod.nynabCsv) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        // The button sits at the bottom of the step; on a short window
+        // it follows the files and the step scrolls.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            l10n.ynabImportUploadCsvTitle,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.ynabImportUploadCsvTitle,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 24),
+              ListTile(
+                key: const Key('ynab_export_zip'),
+                title: Text(l10n.ynabImportZipTile),
+                subtitle: Text(l10n.ynabImportZipHint),
+                leading: const Icon(Icons.folder_zip),
+                trailing: const Icon(Icons.upload_file),
+                onTap: viewModel.pickExportZip,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Colors.grey),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                title: const Text('Register.csv'),
+                subtitle: Text(
+                  state.registerName ?? l10n.ynabImportNotSelected,
+                ),
+                leading: const Icon(Icons.receipt_long),
+                trailing: const Icon(Icons.upload_file),
+                onTap: viewModel.pickRegisterFile,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Colors.grey),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                title: const Text('Budget.csv'),
+                subtitle: Text(state.budgetName ?? l10n.ynabImportNotSelected),
+                leading: const Icon(Icons.pie_chart),
+                trailing: const Icon(Icons.upload_file),
+                onTap: viewModel.pickBudgetFile,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Colors.grey),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          ListTile(
-            key: const Key('ynab_export_zip'),
-            title: Text(l10n.ynabImportZipTile),
-            subtitle: Text(l10n.ynabImportZipHint),
-            leading: const Icon(Icons.folder_zip),
-            trailing: const Icon(Icons.upload_file),
-            onTap: viewModel.pickExportZip,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Colors.grey),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: state.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : ElevatedButton(
+                    onPressed:
+                        (state.registerName != null && state.budgetName != null)
+                        ? viewModel.validateAndParse
+                        : null,
+                    child: Text(l10n.ynabImportNextPreview),
+                  ),
           ),
-          const SizedBox(height: 16),
-          ListTile(
-            title: const Text('Register.csv'),
-            subtitle: Text(state.registerName ?? l10n.ynabImportNotSelected),
-            leading: const Icon(Icons.receipt_long),
-            trailing: const Icon(Icons.upload_file),
-            onTap: viewModel.pickRegisterFile,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Colors.grey),
-            ),
-          ),
-          const SizedBox(height: 16),
-          ListTile(
-            title: const Text('Budget.csv'),
-            subtitle: Text(state.budgetName ?? l10n.ynabImportNotSelected),
-            leading: const Icon(Icons.pie_chart),
-            trailing: const Icon(Icons.upload_file),
-            onTap: viewModel.pickBudgetFile,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Colors.grey),
-            ),
-          ),
-          const Spacer(),
-          if (state.isLoading)
-            const Center(child: CircularProgressIndicator())
-          else
-            ElevatedButton(
-              onPressed:
-                  (state.registerName != null && state.budgetName != null)
-                  ? viewModel.validateAndParse
-                  : null,
-              child: Text(l10n.ynabImportNextPreview),
-            ),
         ],
       );
     } else {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        // The button sits at the bottom of the step; on a short window
+        // it follows the files and the step scrolls.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            l10n.ynabImportSelectFolderTitle,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.ynabImportSelectFolderTitle,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 24),
+              ListTile(
+                title: Text(l10n.ynabImportBudgetFolder),
+                subtitle: Text(
+                  state.ynab4FolderPath ?? l10n.ynabImportNotSelected,
+                ),
+                leading: const Icon(Icons.folder_open),
+                trailing: const Icon(Icons.folder),
+                onTap: viewModel.pickYnab4Folder,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Colors.grey),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                key: const Key('ynab4_zip'),
+                title: Text(l10n.ynabImportYnab4Zip),
+                subtitle: Text(
+                  state.ynab4Zip?.name ?? l10n.ynabImportNotSelected,
+                ),
+                leading: const Icon(Icons.folder_zip),
+                trailing: const Icon(Icons.upload_file),
+                onTap: viewModel.pickYnab4Zip,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Colors.grey),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.ynabImportYnab4ZipHint,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          ListTile(
-            title: Text(l10n.ynabImportBudgetFolder),
-            subtitle: Text(state.ynab4FolderPath ?? l10n.ynabImportNotSelected),
-            leading: const Icon(Icons.folder_open),
-            trailing: const Icon(Icons.folder),
-            onTap: viewModel.pickYnab4Folder,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Colors.grey),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: state.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : ElevatedButton(
+                    onPressed: state.hasYnab4Source
+                        ? viewModel.validateAndParse
+                        : null,
+                    child: Text(l10n.ynabImportNextPreview),
+                  ),
           ),
-          const SizedBox(height: 16),
-          ListTile(
-            key: const Key('ynab4_zip'),
-            title: Text(l10n.ynabImportYnab4Zip),
-            subtitle: Text(state.ynab4Zip?.name ?? l10n.ynabImportNotSelected),
-            leading: const Icon(Icons.folder_zip),
-            trailing: const Icon(Icons.upload_file),
-            onTap: viewModel.pickYnab4Zip,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Colors.grey),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            l10n.ynabImportYnab4ZipHint,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const Spacer(),
-          if (state.isLoading)
-            const Center(child: CircularProgressIndicator())
-          else
-            ElevatedButton(
-              onPressed: state.hasYnab4Source
-                  ? viewModel.validateAndParse
-                  : null,
-              child: Text(l10n.ynabImportNextPreview),
-            ),
         ],
       );
     }
@@ -394,101 +454,107 @@ class YnabImportScreen extends ConsumerWidget {
         ],
         const SizedBox(height: 16),
         Expanded(
-          child: DefaultTabController(
-            length: 2,
-            child: Column(
-              children: [
-                TabBar(
-                  tabs: [
-                    Tab(text: l10n.accounts),
-                    Tab(text: l10n.categories),
-                  ],
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      // Accounts Tab
-                      ListView.builder(
-                        itemCount: data.accounts.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == data.accounts.length) {
-                            return Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Text(
-                                l10n.ynabImportTrackingHint,
-                                style: TextStyle(
-                                  color: scheme.onSurfaceVariant,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            );
-                          }
-                          final acc = data.accounts[index];
-                          final merged = state.accountMerges.any(
-                            (m) => m.ynabAccountId == acc.id,
-                          );
-                          return SwitchListTile(
-                            key: Key('ynab_tracking_${acc.id}'),
-                            secondary: const Icon(Icons.account_balance_wallet),
-                            title: Text(acc.name),
-                            subtitle: Text(
-                              merged
-                                  ? l10n.ynabImportMergedAccount
-                                  : acc.onBudget
-                                  ? l10n.ynabImportAccountSubtitle(
-                                      _accountTypeLabel(l10n, acc.type),
-                                      acc.isClosed
-                                          ? l10n.ynabImportAccountClosed
-                                          : l10n.ynabImportAccountActive,
-                                    )
-                                  : l10n.ynabImportTrackingAccount,
-                            ),
-                            value: !acc.onBudget,
-                            // An existing account keeps its setting.
-                            onChanged: merged
-                                ? null
-                                : (tracking) =>
-                                      viewModel.setTracking(acc.id, tracking),
-                          );
-                        },
-                      ),
-                      // Categories Tab
-                      ListView.builder(
-                        itemCount: data.categoryGroups.length,
-                        itemBuilder: (context, index) {
-                          final group = data.categoryGroups[index];
-                          final cats = data.categories
-                              .where((c) => c.groupId == group.id)
-                              .toList();
-
-                          if (cats.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-
-                          return ExpansionTile(
-                            title: Text(group.name),
-                            subtitle: Text(
-                              l10n.ynabImportCategoryCount(cats.length),
-                            ),
-                            children: cats
-                                .map(
-                                  (c) => ListTile(
-                                    title: Text(c.name),
-                                    dense: true,
-                                    leading: const Icon(
-                                      Icons.category,
-                                      size: 16,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          );
-                        },
-                      ),
+          // On a short window the step scrolls and the lists keep this.
+          child: _ScrollingPart(
+            height: 240,
+            child: DefaultTabController(
+              length: 2,
+              child: Column(
+                children: [
+                  TabBar(
+                    tabs: [
+                      Tab(text: l10n.accounts),
+                      Tab(text: l10n.categories),
                     ],
                   ),
-                ),
-              ],
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        // Accounts Tab
+                        ListView.builder(
+                          itemCount: data.accounts.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == data.accounts.length) {
+                              return Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(
+                                  l10n.ynabImportTrackingHint,
+                                  style: TextStyle(
+                                    color: scheme.onSurfaceVariant,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              );
+                            }
+                            final acc = data.accounts[index];
+                            final merged = state.accountMerges.any(
+                              (m) => m.ynabAccountId == acc.id,
+                            );
+                            return SwitchListTile(
+                              key: Key('ynab_tracking_${acc.id}'),
+                              secondary: const Icon(
+                                Icons.account_balance_wallet,
+                              ),
+                              title: Text(acc.name),
+                              subtitle: Text(
+                                merged
+                                    ? l10n.ynabImportMergedAccount
+                                    : acc.onBudget
+                                    ? l10n.ynabImportAccountSubtitle(
+                                        _accountTypeLabel(l10n, acc.type),
+                                        acc.isClosed
+                                            ? l10n.ynabImportAccountClosed
+                                            : l10n.ynabImportAccountActive,
+                                      )
+                                    : l10n.ynabImportTrackingAccount,
+                              ),
+                              value: !acc.onBudget,
+                              // An existing account keeps its setting.
+                              onChanged: merged
+                                  ? null
+                                  : (tracking) =>
+                                        viewModel.setTracking(acc.id, tracking),
+                            );
+                          },
+                        ),
+                        // Categories Tab
+                        ListView.builder(
+                          itemCount: data.categoryGroups.length,
+                          itemBuilder: (context, index) {
+                            final group = data.categoryGroups[index];
+                            final cats = data.categories
+                                .where((c) => c.groupId == group.id)
+                                .toList();
+
+                            if (cats.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+
+                            return ExpansionTile(
+                              title: Text(group.name),
+                              subtitle: Text(
+                                l10n.ynabImportCategoryCount(cats.length),
+                              ),
+                              children: cats
+                                  .map(
+                                    (c) => ListTile(
+                                      title: Text(c.name),
+                                      dense: true,
+                                      leading: const Icon(
+                                        Icons.category,
+                                        size: 16,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -647,7 +713,8 @@ class YnabImportScreen extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label),
+          // A long label wraps instead of pushing the count out.
+          Expanded(child: Text(label)),
           Text(
             AppLocalizations.of(context)!.integerValue(count),
             style: const TextStyle(fontWeight: FontWeight.bold),
@@ -812,22 +879,97 @@ class YnabImportScreen extends ConsumerWidget {
           child: Icon(icon, color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(width: 16),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              count,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+        // Large text wraps instead of overflowing the card.
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                count,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-          ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
+}
+
+/// A step of the import: it fills the height it gets, as the steps are laid
+/// out for a phone; on a window too short for it (a phone in landscape, a
+/// small split-screen window) it keeps the height it needs and scrolls.
+class _FillOrScroll extends StatelessWidget {
+  const _FillOrScroll({
+    required this.padding,
+    required this.child,
+    this.measure = false,
+  });
+
+  final EdgeInsets padding;
+  final Widget child;
+
+  /// [child] has a flexible part (the preview's tabs), so its height is
+  /// measured ([IntrinsicHeight]). Without it, [child] gets at least the
+  /// height there is and must not use `Expanded` or `Spacer`.
+  final bool measure;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      padding: padding,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: math.max(0.0, constraints.maxHeight - padding.vertical),
+        ),
+        child: measure ? IntrinsicHeight(child: child) : child,
+      ),
+    ),
+  );
+}
+
+/// Reports [height] as its child's intrinsic height, for a part that
+/// scrolls by itself (and cannot be measured): in an [IntrinsicHeight]
+/// column it gets at least [height], and all that is left over.
+class _ScrollingPart extends SingleChildRenderObjectWidget {
+  const _ScrollingPart({required this.height, required super.child});
+
+  final double height;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderScrollingPart(height);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderScrollingPart renderObject,
+  ) => renderObject.height = height;
+}
+
+class _RenderScrollingPart extends RenderProxyBox {
+  _RenderScrollingPart(this._height);
+
+  double _height;
+  set height(double value) {
+    if (value != _height) {
+      _height = value;
+      markNeedsLayout();
+    }
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _height;
 }

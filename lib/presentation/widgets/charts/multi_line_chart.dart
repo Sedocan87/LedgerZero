@@ -1,9 +1,11 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:ledger_zero/app/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/widgets/charts/chart_data_models.dart';
+import 'package:ledger_zero/presentation/widgets/charts/chart_height.dart';
 import 'package:ledger_zero/presentation/widgets/charts/chart_palette.dart';
 
 /// Line chart of one or more money time series (values in minor units).
@@ -12,6 +14,8 @@ import 'package:ledger_zero/presentation/widgets/charts/chart_palette.dart';
 /// lowest, highest and latest value.
 class MultiLineChart extends ConsumerWidget {
   final List<ChartSeries> seriesList;
+
+  /// The height on a phone; a wider chart grows ([chartHeight]).
   final double height;
   final Color gridColor;
   final Color labelColor;
@@ -83,18 +87,20 @@ class MultiLineChart extends ConsumerWidget {
             }).toList(),
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: height,
-            width: double.infinity,
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: MultiLineChartPainter(
-                  seriesList: seriesList,
-                  palette: palette,
-                  gridColor: gridColor,
-                  labelColor: labelColor,
-                  formatter: fmt,
-                  currencyCode: currencyCode,
+          LayoutBuilder(
+            builder: (context, constraints) => SizedBox(
+              height: chartHeight(context, constraints.maxWidth, base: height),
+              width: double.infinity,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: MultiLineChartPainter(
+                    seriesList: seriesList,
+                    palette: palette,
+                    gridColor: gridColor,
+                    labelColor: labelColor,
+                    formatter: fmt,
+                    currencyCode: currencyCode,
+                  ),
                 ),
               ),
             ),
@@ -199,7 +205,12 @@ class MultiLineChartPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
 
-    final labelStyle = TextStyle(color: labelColor, fontSize: 10);
+    // Painted text inherits nothing: name the app's font.
+    final labelStyle = TextStyle(
+      fontFamily: AppTextStyles.fontFamily,
+      color: labelColor,
+      fontSize: 10,
+    );
 
     // Y-Axis Labels & Grid Lines (5 steps)
     const ySteps = 4;

@@ -15,11 +15,11 @@ Future<bool> confirmBudgetCurrencyChange(
     context: context,
     builder: (context) => AlertDialog(
       key: const Key('budgetCurrency.confirm'),
+      // Icon, title and text scroll together on a short window.
+      scrollable: true,
       icon: const Icon(Icons.warning_amber_rounded),
       title: Text(l10n.budgetCurrencyChangeConfirmTitle(to)),
-      content: SingleChildScrollView(
-        child: Text(l10n.budgetCurrencyChangeConfirmBody(from, to)),
-      ),
+      content: Text(l10n.budgetCurrencyChangeConfirmBody(from, to)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
@@ -50,11 +50,10 @@ Future<bool> confirmJoinInBudgetCurrency(
     context: context,
     builder: (context) => AlertDialog(
       key: const Key('account.currencyJoin'),
+      scrollable: true,
       title: Text(l10n.accountCurrencyJoinTitle),
-      content: SingleChildScrollView(
-        child: Text(
-          l10n.accountCurrencyJoinBody(accountCurrency, budgetCurrency),
-        ),
+      content: Text(
+        l10n.accountCurrencyJoinBody(accountCurrency, budgetCurrency),
       ),
       actions: [
         TextButton(

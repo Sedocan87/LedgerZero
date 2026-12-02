@@ -6,6 +6,7 @@ import 'package:ledger_zero/presentation/widgets/help/help_topics.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/privacy_settings_provider.dart';
 import 'package:ledger_zero/presentation/providers/auth_provider.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/presentation/screens/settings/widgets/settings_section.dart';
 import 'package:ledger_zero/services/security/app_lock_authenticator.dart';
 import 'package:ledger_zero/services/security/auto_lock_service.dart';
@@ -90,7 +91,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.securitySettings)),
-      body: ListView(
+      body: CenteredListView(
         children: [
           SettingsSection(
             title: l10n.securitySettings,
