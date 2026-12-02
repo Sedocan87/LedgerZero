@@ -509,6 +509,10 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
+        // Every dialog keeps a readable width on a tablet instead of
+        // growing as wide as its longest paragraph. Phones are narrower
+        // than the cap and stay as they were.
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),
