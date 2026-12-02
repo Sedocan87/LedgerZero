@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/app/theme.dart';
 import 'package:ledger_zero/core/constants/category_constants.dart';
@@ -9,6 +10,7 @@ import 'package:ledger_zero/domain/entities/transaction.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/widgets/common/amount_text.dart';
+import 'package:ledger_zero/presentation/widgets/common/context_menu_keys.dart';
 
 /// One row of a transaction list (the Transactions tab, an account's and a
 /// payee's transactions, Home's recent ones): a plain row, no card.
@@ -17,6 +19,10 @@ import 'package:ledger_zero/presentation/widgets/common/amount_text.dart';
 /// The badge shows the [category]'s icon and colour; a transfer gets a swap
 /// icon, a split a call-split icon and an uncategorised row the default tag
 /// icon, all three on a neutral badge.
+///
+/// A right click and the menu key (or Shift+F10) on the focused row do
+/// what a long press does; Delete and Backspace on the focused row call
+/// [onDelete].
 class TransactionListItem extends ConsumerWidget {
   final Transaction transaction;
   final String? payeeName;
@@ -38,6 +44,10 @@ class TransactionListItem extends ConsumerWidget {
   final String? currencyCode;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+
+  /// Delete or Backspace while the row (or its cleared button) has
+  /// keyboard focus: the keyboard's way to the swipe's delete.
+  final VoidCallback? onDelete;
   final ValueChanged<TransactionClearStatus>? onClearStatusChanged;
   final bool isSelected;
   final bool isSelectionMode;
@@ -64,6 +74,7 @@ class TransactionListItem extends ConsumerWidget {
     this.currencyCode,
     this.onTap,
     this.onLongPress,
+    this.onDelete,
     this.onClearStatusChanged,
     this.isSelected = false,
     this.isSelectionMode = false,
@@ -221,12 +232,17 @@ class TransactionListItem extends ConsumerWidget {
           child: Material(
             // Selected rows in multi-select get a tonal highlight.
             color: isSelected ? scheme.secondaryContainer : Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 60),
-                child: Center(child: row),
+            child: _RowKeys(
+              onMenu: onLongPress,
+              onDelete: onDelete,
+              child: InkWell(
+                onTap: onTap,
+                onLongPress: onLongPress,
+                onSecondaryTap: onLongPress,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 60),
+                  child: Center(child: row),
+                ),
               ),
             ),
           ),
@@ -280,6 +296,38 @@ class TransactionListItem extends ConsumerWidget {
       constraints: const BoxConstraints(
         minWidth: kMinInteractiveDimension,
         minHeight: kMinInteractiveDimension,
+      ),
+    );
+  }
+}
+
+/// The row's keyboard shortcuts: the menu key for [onMenu], Delete and
+/// Backspace for [onDelete].
+class _RowKeys extends StatelessWidget {
+  const _RowKeys({
+    required this.onMenu,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final VoidCallback? onMenu;
+  final VoidCallback? onDelete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final onDelete = this.onDelete;
+    return ContextMenuKeys(
+      onMenu: onMenu,
+      child: CallbackShortcuts(
+        bindings: onDelete == null
+            ? const {}
+            : {
+                const SingleActivator(LogicalKeyboardKey.delete): onDelete,
+                // Apple keyboards have no Delete key.
+                const SingleActivator(LogicalKeyboardKey.backspace): onDelete,
+              },
+        child: child,
       ),
     );
   }

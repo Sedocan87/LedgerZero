@@ -8,6 +8,8 @@ Future<bool> confirmReconciledChange(BuildContext context) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      // Scrolls on a short window.
+      scrollable: true,
       title: Text(l10n.txReconciledChangeTitle),
       content: Text(l10n.txReconciledChangeMessage),
       actions: [
@@ -42,6 +44,8 @@ Future<bool> confirmTransactionDeletion(
   final result = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      // Scrolls on a short window.
+      scrollable: true,
       title: Text(
         selectedCount == 1
             ? l10n.txDeleteTitle

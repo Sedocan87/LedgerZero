@@ -26,6 +26,8 @@ import 'package:ledger_zero/presentation/widgets/help/help_topics.dart';
 import 'package:ledger_zero/presentation/widgets/help/info_button.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_text_field.dart';
 import 'package:ledger_zero/presentation/widgets/common/account_avatar.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_button.dart';
 import 'package:ledger_zero/presentation/widgets/budget_currency_dialogs.dart';
 import 'package:uuid/uuid.dart';
@@ -283,6 +285,8 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        // Scrolls on a short window.
+        scrollable: true,
         title: Text(l10n.accountOnBudgetChangeTitle),
         content: Text(l10n.accountOnBudgetChangeOn),
         actions: [
@@ -307,6 +311,8 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        // Scrolls on a short window.
+        scrollable: true,
         title: Text(l10n.accountShareTitle),
         content: Text(l10n.accountShareBody),
         actions: [
@@ -347,6 +353,8 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
       context: context,
       builder: (context) => AlertDialog(
         key: const Key('firstAccount.salaryQuestion'),
+        // Scrolls on a short window.
+        scrollable: true,
         icon: const Icon(Icons.payments_outlined),
         title: Text(l10n.firstAccountSalaryTitle),
         content: Text(l10n.salaryPromptBody),
@@ -571,6 +579,8 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
+            // Scrolls on a short window.
+            scrollable: true,
             title: Text(l10n.unsavedChangesTitle),
             content: Text(l10n.unsavedChangesMessage),
             actions: [
@@ -682,344 +692,390 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
           ),
           body: _isLoading && _existingAccount == null && isEditing
               ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (widget.firstAccount) ...[
-                          Card(
-                            key: const Key('firstAccount.explanation'),
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.secondaryContainer,
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    l10n.firstAccountTitle,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSecondaryContainer,
-                                        ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Text(
-                                    l10n.firstAccountExplanation,
-                                    style: TextStyle(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSecondaryContainer,
+              // A centered column on wide windows; the gutters scroll too.
+              : ContentWidthBuilder(
+                  builder: (context, gutter) => SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.md + gutter,
+                      AppSpacing.md,
+                      AppSpacing.md + gutter,
+                      AppSpacing.md,
+                    ).plusSafeBottom(context),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.firstAccount) ...[
+                            Card(
+                              key: const Key('firstAccount.explanation'),
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.secondaryContainer,
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.firstAccountTitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSecondaryContainer,
+                                          ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: AppSpacing.sm),
+                                    Text(
+                                      l10n.firstAccountExplanation,
+                                      style: TextStyle(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSecondaryContainer,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
+                            const SizedBox(height: AppSpacing.md),
+                          ],
+                          AppTextField(
+                            label: l10n.accountNameLabel,
+                            hint: l10n.accountNameHint,
+                            helperText: l10n.accountNameHelper,
+                            controller: _nameController,
+                            focusNode: _nameFocus,
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => _onFieldChange(),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return l10n.accountNameRequired;
+                              }
+                              return null;
+                            },
                           ),
                           const SizedBox(height: AppSpacing.md),
-                        ],
-                        AppTextField(
-                          label: l10n.accountNameLabel,
-                          hint: l10n.accountNameHint,
-                          helperText: l10n.accountNameHelper,
-                          controller: _nameController,
-                          focusNode: _nameFocus,
-                          textInputAction: TextInputAction.next,
-                          onChanged: (_) => _onFieldChange(),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return l10n.accountNameRequired;
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
 
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: DropdownButtonFormField<AccountType>(
-                                // Rebuilt when the value is set from outside
-                                // (loading the account being edited).
-                                key: ValueKey(_selectedType),
-                                initialValue: _selectedType,
-                                decoration: InputDecoration(
-                                  labelText: l10n.accountTypeLabel,
-                                  helperText: l10n.accountTypeHelper,
-                                ),
-                                items: AccountType.values.map((type) {
-                                  return DropdownMenuItem(
-                                    value: type,
-                                    child: Text(type.label(l10n)),
-                                  );
-                                }).toList(),
-                                onChanged: (value) {
-                                  if (value != null) {
-                                    setState(() {
-                                      _selectedType = value;
-                                      // A new savings or investment account
-                                      // starts outside the budget (net worth
-                                      // only); the switch below can change it.
-                                      // Not for the first account: its balance
-                                      // is meant to be budgeted.
-                                      if (widget.accountId == null &&
-                                          !widget.firstAccount &&
-                                          !_personal &&
-                                          !_onBudgetTouched) {
-                                        _onBudget = !value.startsOffBudget;
-                                      }
-                                    });
-                                    _onFieldChange();
-                                  }
-                                },
-                              ),
-                            ),
-                            const Padding(
-                              padding: EdgeInsets.only(top: 4),
-                              child: InfoButton(HelpTopic.accountTypes),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-
-                        SwitchListTile(
-                          key: const Key('account.onBudget'),
-                          contentPadding: EdgeInsets.zero,
-                          title: _titleWithInfo(
-                            l10n.accountOnBudgetLabel,
-                            HelpTopic.onBudget,
-                          ),
-                          subtitle: Text(
-                            _personal
-                                ? l10n.accountOnBudgetPersonal
-                                : _onBudget
-                                ? l10n.accountOnBudgetHelper
-                                : l10n.accountOffBudgetHelper,
-                          ),
-                          value: _onBudget,
-                          onChanged: _personal
-                              ? null
-                              : (value) {
-                                  setState(() {
-                                    _onBudget = value;
-                                    _onBudgetTouched = true;
-                                    // A new account takes the budget
-                                    // currency; an existing one in another
-                                    // currency is asked about on save.
-                                    if (value &&
-                                        _otherOnBudgetExists &&
-                                        _existingAccount == null) {
-                                      _selectedCurrency = budgetCurrency;
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: DropdownButtonFormField<AccountType>(
+                                  // Rebuilt when the value is set from outside
+                                  // (loading the account being edited).
+                                  key: ValueKey(_selectedType),
+                                  initialValue: _selectedType,
+                                  decoration: InputDecoration(
+                                    labelText: l10n.accountTypeLabel,
+                                    helperText: l10n.accountTypeHelper,
+                                  ),
+                                  items: AccountType.values.map((type) {
+                                    return DropdownMenuItem(
+                                      value: type,
+                                      child: Text(type.label(l10n)),
+                                    );
+                                  }).toList(),
+                                  onChanged: (value) {
+                                    if (value != null) {
+                                      setState(() {
+                                        _selectedType = value;
+                                        // A new savings or investment account
+                                        // starts outside the budget (net worth
+                                        // only); the switch below can change it.
+                                        // Not for the first account: its balance
+                                        // is meant to be budgeted.
+                                        if (widget.accountId == null &&
+                                            !widget.firstAccount &&
+                                            !_personal &&
+                                            !_onBudgetTouched) {
+                                          _onBudget = !value.startsOffBudget;
+                                        }
+                                      });
+                                      _onFieldChange();
                                     }
-                                  });
-                                  _onFieldChange();
-                                },
-                        ),
-                        // The first account is the budget's own account.
-                        if (!widget.firstAccount)
+                                  },
+                                ),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.only(top: 4),
+                                child: InfoButton(HelpTopic.accountTypes),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+
                           SwitchListTile(
-                            key: const Key('account.personal'),
+                            key: const Key('account.onBudget'),
                             contentPadding: EdgeInsets.zero,
                             title: _titleWithInfo(
-                              l10n.accountPersonalLabel,
-                              HelpTopic.personal,
+                              l10n.accountOnBudgetLabel,
+                              HelpTopic.onBudget,
                             ),
                             subtitle: Text(
-                              _personalLocked
-                                  ? l10n.accountPersonalSynced
-                                  : l10n.accountPersonalHelper,
+                              _personal
+                                  ? l10n.accountOnBudgetPersonal
+                                  : _onBudget
+                                  ? l10n.accountOnBudgetHelper
+                                  : l10n.accountOffBudgetHelper,
                             ),
-                            value: _personal,
-                            onChanged: _personalLocked
+                            value: _onBudget,
+                            onChanged: _personal
                                 ? null
                                 : (value) {
                                     setState(() {
-                                      _personal = value;
-                                      // Personal accounts are off-budget;
-                                      // back to shared, a new account gets
-                                      // its type's default again.
-                                      if (value) {
-                                        _onBudget = false;
-                                      } else if (_existingAccount == null) {
-                                        _onBudget =
-                                            !_selectedType.startsOffBudget;
+                                      _onBudget = value;
+                                      _onBudgetTouched = true;
+                                      // A new account takes the budget
+                                      // currency; an existing one in another
+                                      // currency is asked about on save.
+                                      if (value &&
+                                          _otherOnBudgetExists &&
+                                          _existingAccount == null) {
+                                        _selectedCurrency = budgetCurrency;
                                       }
                                     });
                                     _onFieldChange();
                                   },
                           ),
-                        const SizedBox(height: AppSpacing.sm),
+                          // The first account is the budget's own account.
+                          if (!widget.firstAccount)
+                            SwitchListTile(
+                              key: const Key('account.personal'),
+                              contentPadding: EdgeInsets.zero,
+                              title: _titleWithInfo(
+                                l10n.accountPersonalLabel,
+                                HelpTopic.personal,
+                              ),
+                              subtitle: Text(
+                                _personalLocked
+                                    ? l10n.accountPersonalSynced
+                                    : l10n.accountPersonalHelper,
+                              ),
+                              value: _personal,
+                              onChanged: _personalLocked
+                                  ? null
+                                  : (value) {
+                                      setState(() {
+                                        _personal = value;
+                                        // Personal accounts are off-budget;
+                                        // back to shared, a new account gets
+                                        // its type's default again.
+                                        if (value) {
+                                          _onBudget = false;
+                                        } else if (_existingAccount == null) {
+                                          _onBudget =
+                                              !_selectedType.startsOffBudget;
+                                        }
+                                      });
+                                      _onFieldChange();
+                                    },
+                            ),
+                          const SizedBox(height: AppSpacing.sm),
 
-                        AppTextField(
-                          label: l10n.startingBalanceLabel,
-                          hint: fmt.formatAmountForInput(0),
-                          helperText: l10n.startingBalanceHelper,
-                          controller: _balanceController,
-                          focusNode: _balanceFocus,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                            signed: true,
-                          ),
-                          textInputAction: TextInputAction.done,
-                          onChanged: (_) => _onFieldChange(),
-                          onFieldSubmitted: (_) => _saveAccount(),
-                          validator: (value) {
-                            if (value != null && value.trim().isNotEmpty) {
-                              if (fmt.parseAmount(value) == null) {
-                                return l10n.invalidNumber;
+                          AppTextField(
+                            label: l10n.startingBalanceLabel,
+                            hint: fmt.formatAmountForInput(0),
+                            helperText: l10n.startingBalanceHelper,
+                            controller: _balanceController,
+                            focusNode: _balanceFocus,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                              signed: true,
+                            ),
+                            textInputAction: TextInputAction.done,
+                            onChanged: (_) => _onFieldChange(),
+                            onFieldSubmitted: (_) => _saveAccount(),
+                            validator: (value) {
+                              if (value != null && value.trim().isNotEmpty) {
+                                if (fmt.parseAmount(value) == null) {
+                                  return l10n.invalidNumber;
+                                }
                               }
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-
-                        // The first on-budget account sets the budget
-                        // currency; later on-budget accounts are fixed to
-                        // it; off-budget accounts may use any currency.
-                        DropdownButtonFormField<String>(
-                          key: ValueKey(
-                            'currency-$_selectedCurrency-$_currencyLocked',
+                              return null;
+                            },
                           ),
-                          initialValue: _selectedCurrency,
-                          decoration: InputDecoration(
-                            labelText: _setsBudgetCurrency
-                                ? l10n.budgetCurrencyLabel
-                                : l10n.currency,
-                            helperText: _setsBudgetCurrency
-                                ? l10n.budgetCurrencyHelper
-                                : _currencyLocked
-                                ? l10n.accountCurrencyLockedHelper(
-                                    budgetCurrency,
-                                  )
-                                : null,
-                            helperMaxLines: 3,
-                          ),
-                          items: currencies.map((currency) {
-                            return DropdownMenuItem(
-                              value: currency,
-                              child: Text(currency),
-                            );
-                          }).toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _selectedCurrency = value);
-                              _onFieldChange();
-                            }
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
+                          const SizedBox(height: AppSpacing.md),
 
-                        Text(
-                          l10n.color,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.sm,
-                          children: _colors.asMap().entries.map((entry) {
-                            final index = entry.key;
-                            final color = entry.value;
-                            final isSelected =
-                                _selectedColor == color.toARGB32();
-                            return Semantics(
-                              label: l10n.colorOption(index + 1),
-                              selected: isSelected,
-                              button: true,
-                              child: GestureDetector(
-                                onTap: () {
+                          // The first on-budget account sets the budget
+                          // currency; later on-budget accounts are fixed to
+                          // it; off-budget accounts may use any currency.
+                          DropdownButtonFormField<String>(
+                            key: ValueKey(
+                              'currency-$_selectedCurrency-$_currencyLocked',
+                            ),
+                            initialValue: _selectedCurrency,
+                            decoration: InputDecoration(
+                              labelText: _setsBudgetCurrency
+                                  ? l10n.budgetCurrencyLabel
+                                  : l10n.currency,
+                              helperText: _setsBudgetCurrency
+                                  ? l10n.budgetCurrencyHelper
+                                  : _currencyLocked
+                                  ? l10n.accountCurrencyLockedHelper(
+                                      budgetCurrency,
+                                    )
+                                  : null,
+                              helperMaxLines: 3,
+                            ),
+                            items: currencies.map((currency) {
+                              return DropdownMenuItem(
+                                value: currency,
+                                child: Text(currency),
+                              );
+                            }).toList(),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _selectedCurrency = value);
+                                _onFieldChange();
+                              }
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+
+                          Text(
+                            l10n.color,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          // 48 dp targets without gaps: the swatches keep
+                          // their 40 dp size and spacing.
+                          Wrap(
+                            children: _colors.asMap().entries.map((entry) {
+                              final index = entry.key;
+                              final color = entry.value;
+                              final isSelected =
+                                  _selectedColor == color.toARGB32();
+                              return Semantics(
+                                label: l10n.colorOption(index + 1),
+                                selected: isSelected,
+                                button: true,
+                                child: ColorSwatchButton(
+                                  key: Key('account.color.$index'),
+                                  color: color,
+                                  selected: isSelected,
+                                  onTap: () {
+                                    setState(
+                                      () => _selectedColor = isSelected
+                                          ? null
+                                          : color.toARGB32(),
+                                    );
+                                    _onFieldChange();
+                                  },
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+
+                          Text(
+                            l10n.icon,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            children: accountIconOptions.entries.map((entry) {
+                              final isSelected = _selectedIcon == entry.key;
+                              return ChoiceChip(
+                                label: Icon(
+                                  entry.value,
+                                  semanticLabel: _iconLabel(l10n, entry.key),
+                                ),
+                                selected: isSelected,
+                                onSelected: (selected) {
                                   setState(
-                                    () => _selectedColor = isSelected
-                                        ? null
-                                        : color.toARGB32(),
+                                    () => _selectedIcon = selected
+                                        ? entry.key
+                                        : null,
                                   );
                                   _onFieldChange();
                                 },
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    shape: BoxShape.circle,
-                                    border: isSelected
-                                        ? Border.all(
-                                            color: Colors.white,
-                                            width: 3,
-                                          )
-                                        : null,
-                                    boxShadow: isSelected
-                                        ? [
-                                            const BoxShadow(
-                                              blurRadius: 5,
-                                              color: Colors.black26,
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
-                                  child: isSelected
-                                      ? const Icon(
-                                          Icons.check,
-                                          color: Colors.white,
-                                        )
-                                      : null,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
+                              );
+                            }).toList(),
+                          ),
 
-                        Text(
-                          l10n.icon,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.sm,
-                          children: accountIconOptions.entries.map((entry) {
-                            final isSelected = _selectedIcon == entry.key;
-                            return ChoiceChip(
-                              label: Icon(
-                                entry.value,
-                                semanticLabel: _iconLabel(l10n, entry.key),
-                              ),
-                              selected: isSelected,
-                              onSelected: (selected) {
-                                setState(
-                                  () => _selectedIcon = selected
-                                      ? entry.key
-                                      : null,
-                                );
-                                _onFieldChange();
-                              },
-                            );
-                          }).toList(),
-                        ),
+                          const SizedBox(height: AppSpacing.xl),
 
-                        const SizedBox(height: AppSpacing.xl),
-
-                        AppButton.primary(
-                          label: isEditing
-                              ? l10n.saveChanges
-                              : l10n.createAccount,
-                          isLoading: _isLoading,
-                          onPressed: _saveAccount,
-                        ),
-                      ],
+                          AppButton.primary(
+                            label: isEditing
+                                ? l10n.saveChanges
+                                : l10n.createAccount,
+                            isLoading: _isLoading,
+                            onPressed: _saveAccount,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round colour swatch of the account form: 40 dp, in a 48 dp target
+/// that shows a ring on hover and on keyboard focus.
+@visibleForTesting
+class ColorSwatchButton extends StatefulWidget {
+  const ColorSwatchButton({
+    super.key,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<ColorSwatchButton> createState() => _ColorSwatchButtonState();
+}
+
+class _ColorSwatchButtonState extends State<ColorSwatchButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: widget.onTap,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: kMinInteractiveDimension,
+        height: kMinInteractiveDimension,
+        alignment: Alignment.center,
+        // The keyboard focus ring; hover shows the ink highlight in the
+        // same 4 dp around the swatch.
+        decoration: _focused
+            ? BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: scheme.primary, width: 2),
+              )
+            : null,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: widget.color,
+            shape: BoxShape.circle,
+            border: widget.selected
+                ? Border.all(color: Colors.white, width: 3)
+                : null,
+            boxShadow: widget.selected
+                ? [const BoxShadow(blurRadius: 5, color: Colors.black26)]
+                : null,
+          ),
+          child: widget.selected
+              ? const Icon(Icons.check, color: Colors.white)
+              : null,
         ),
       ),
     );
