@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/core/utils/math_evaluator.dart';
@@ -172,42 +173,101 @@ class _BudgetCalculatorState extends ConsumerState<BudgetCalculator> {
             }
           },
           borderRadius: BorderRadius.circular(8),
-          child: Container(
+          // Ink, not a Container: the key's colour is painted under the
+          // InkWell's hover, focus and splash highlights, not over them.
+          child: Ink(
             decoration: BoxDecoration(
               color:
                   color ??
                   Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(8),
             ),
-            alignment: Alignment.center,
-            child: label == 'DEL'
-                ? Icon(
-                    Icons.backspace_outlined,
-                    color: textColor ?? Theme.of(context).colorScheme.onSurface,
-                    semanticLabel: AppLocalizations.of(
-                      context,
-                    )!.calculatorBackspace,
-                  )
-                : Text(
-                    label,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            child: Center(
+              child: label == 'DEL'
+                  ? Icon(
+                      Icons.backspace_outlined,
                       color:
                           textColor ?? Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.bold,
+                      semanticLabel: AppLocalizations.of(
+                        context,
+                      )!.calculatorBackspace,
+                    )
+                  : Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color:
+                            textColor ??
+                            Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ),
     );
   }
 
+  /// A hardware keyboard types into the calculator like its keys: digits,
+  /// `.` or `,` (the decimal separator), `+ - * / =`, Backspace; Enter is
+  /// OK. Esc closes the sheet (Flutter's dismiss).
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      // With a key or the OK button focused (Tab), Enter presses that one.
+      if (!node.hasPrimaryFocus) {
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) {
+        _submit();
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.backspace) {
+      _onKeyPress('DEL');
+      return KeyEventResult.handled;
+    }
+    final character = event.character;
+    if (character == '.' || character == ',') {
+      _onKeyPress(ref.read(appFormatterProvider).decimalSeparator);
+      return KeyEventResult.handled;
+    }
+    if (character != null && RegExp(r'^[0-9+\-*/=]$').hasMatch(character)) {
+      _onKeyPress(character);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Scrolls when the window is shorter than the calculator (a landscape
+    // phone, split screen); on a phone in portrait it fits as it is.
+    return SingleChildScrollView(
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _onKeyEvent,
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
+          // The keys' ink (colour, hover, focus) is painted on this, above
+          // the background.
+          child: Material(
+            type: MaterialType.transparency,
+            child: _buildCalculator(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCalculator(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(8.0),
       height: 350,
-      color: Theme.of(context).colorScheme.surface,
       child: Column(
         children: [
           // Value Display

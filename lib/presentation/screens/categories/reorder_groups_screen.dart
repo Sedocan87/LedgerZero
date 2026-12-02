@@ -4,6 +4,8 @@ import 'package:ledger_zero/domain/entities/category_group.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/core/utils/logger.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/reorder_handle.dart';
 
 class ReorderGroupsScreen extends ConsumerStatefulWidget {
   const ReorderGroupsScreen({super.key});
@@ -65,6 +67,13 @@ class _ReorderGroupsScreenState extends ConsumerState<ReorderGroupsScreen> {
     }
   }
 
+  void _move(int oldIndex, int newIndex) {
+    setState(() {
+      final item = _groups!.removeAt(oldIndex);
+      _groups!.insert(newIndex, item);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -87,21 +96,27 @@ class _ReorderGroupsScreenState extends ConsumerState<ReorderGroupsScreen> {
           ),
         ],
       ),
-      body: ReorderableListView(
-        onReorderItem: (oldIndex, newIndex) {
-          setState(() {
-            final item = _groups!.removeAt(oldIndex);
-            _groups!.insert(newIndex, item);
-          });
-        },
-        children: [
-          for (final group in _groups!)
-            ListTile(
-              key: Key(group.id),
-              title: Text(group.name),
-              trailing: const Icon(Icons.drag_handle),
-            ),
-        ],
+      // A centered column on a wide window; the gutters scroll too.
+      body: ContentWidthBuilder(
+        builder: (context, gutter) => ReorderableListView(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          onReorderItem: _move,
+          children: [
+            for (final (index, group) in _groups!.indexed)
+              ListTile(
+                key: Key(group.id),
+                title: Text(group.name),
+                // Drags at once with a finger or the mouse, and moves the
+                // row with Alt or Ctrl + arrow keys; a long-press anywhere
+                // on the row still drags it on a phone.
+                trailing: ReorderHandle(
+                  index: index,
+                  count: _groups!.length,
+                  onMove: _move,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

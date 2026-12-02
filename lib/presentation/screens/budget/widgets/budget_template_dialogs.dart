@@ -73,6 +73,7 @@ class _SaveTemplateDialogState extends ConsumerState<_SaveTemplateDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.saveAsTemplate),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -113,6 +114,7 @@ Future<bool> confirmAndDeleteTemplate(
     builder: (context) {
       final l10n = AppLocalizations.of(context)!;
       return AlertDialog(
+        scrollable: true,
         title: Text(l10n.budgetTemplateDeleteTitle),
         content: Text(
           usedByAutoFill

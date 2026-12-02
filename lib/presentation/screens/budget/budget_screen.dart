@@ -13,6 +13,8 @@ import 'package:ledger_zero/presentation/screens/budget/widgets/budget_category_
 import 'package:ledger_zero/presentation/screens/budget/widgets/budget_currency_warning.dart';
 import 'package:ledger_zero/presentation/screens/budget/widgets/budget_month_actions.dart';
 import 'package:ledger_zero/presentation/screens/budget/widgets/budget_template_dialogs.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/presentation/widgets/common/settings_action.dart';
 import 'package:ledger_zero/presentation/screens/budget/widgets/budget_tutorial_banner.dart';
 import 'package:ledger_zero/presentation/screens/budget/widgets/leftover_card.dart';
@@ -118,6 +120,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(AppLocalizations.of(context)!.resetBudget),
         content: Text(
           AppLocalizations.of(context)!.resetBudgetConfirmation(monthString),
@@ -269,31 +272,44 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen>
             ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: CustomScrollView(
+      // One centered column (banner, cards, column headings and rows) at
+      // most kContentMaxWidth wide. The gutters are padding inside the
+      // scroll view, so they scroll too and the scrollbar stays at the edge.
+      body: ContentWidthBuilder(
+        builder: (context, gutter) {
+          Widget column(Widget sliver) => SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: gutter),
+            sliver: sliver,
+          );
+          return CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
-                  child: ToBeBudgetedBanner(key: _tutorialKeys.tbb),
+              column(
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
+                    child: ToBeBudgetedBanner(key: _tutorialKeys.tbb),
+                  ),
                 ),
               ),
-              const SliverToBoxAdapter(child: _NoAccountsPrompt()),
-              const SliverToBoxAdapter(child: BudgetCurrencyWarning()),
-              const SliverToBoxAdapter(child: BudgetTutorialBanner()),
-              const SliverToBoxAdapter(child: SalaryPrompt()),
-              const SliverToBoxAdapter(child: LeftoverCard()),
-              const SliverToBoxAdapter(child: AutoFillNoteCard()),
-              const SliverToBoxAdapter(child: NewMonthCard()),
-              const SliverToBoxAdapter(child: SavingsCategoriesOffer()),
-              BudgetCategoryList(headerKey: _tutorialKeys.categoryList),
-              // Bottom padding
-              const SliverToBoxAdapter(child: SizedBox(height: 80)),
+              column(const SliverToBoxAdapter(child: _NoAccountsPrompt())),
+              column(const SliverToBoxAdapter(child: BudgetCurrencyWarning())),
+              column(const SliverToBoxAdapter(child: BudgetTutorialBanner())),
+              column(const SliverToBoxAdapter(child: SalaryPrompt())),
+              column(const SliverToBoxAdapter(child: LeftoverCard())),
+              column(const SliverToBoxAdapter(child: AutoFillNoteCard())),
+              column(const SliverToBoxAdapter(child: NewMonthCard())),
+              column(const SliverToBoxAdapter(child: SavingsCategoriesOffer())),
+              column(BudgetCategoryList(headerKey: _tutorialKeys.categoryList)),
+              // Room under the last row, above the system navigation bar
+              // when the tabs are a rail (the bottom bar takes it itself).
+              SliverPadding(
+                padding: const EdgeInsets.only(
+                  bottom: 80,
+                ).plusSafeBottom(context),
+              ),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }

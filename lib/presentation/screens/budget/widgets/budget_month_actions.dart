@@ -26,6 +26,7 @@ Future<bool> confirmMonthOverwrite(
     builder: (context) {
       final l10n = AppLocalizations.of(context)!;
       return AlertDialog(
+        scrollable: true,
         title: Text(l10n.budgetOverwriteTitle),
         content: Text(message),
         actions: [
