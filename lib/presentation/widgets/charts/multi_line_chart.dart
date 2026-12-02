@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:ledger_zero/app/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
@@ -204,7 +205,12 @@ class MultiLineChartPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
 
-    final labelStyle = TextStyle(color: labelColor, fontSize: 10);
+    // Painted text inherits nothing: name the app's font.
+    final labelStyle = TextStyle(
+      fontFamily: AppTextStyles.fontFamily,
+      color: labelColor,
+      fontSize: 10,
+    );
 
     // Y-Axis Labels & Grid Lines (5 steps)
     const ySteps = 4;

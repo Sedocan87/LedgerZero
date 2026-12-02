@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:ledger_zero/app/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/core/money/money.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
@@ -159,7 +160,10 @@ class BarChartPainter extends CustomPainter {
           entry.value,
           currencyCode: currencyCode,
         ),
+        // Painted text inherits nothing: name the app's font, or the
+        // label falls back to the platform's.
         style: TextStyle(
+          fontFamily: AppTextStyles.fontFamily,
           color: labelColor,
           fontSize: 10,
           fontWeight: FontWeight.bold,
@@ -230,7 +234,11 @@ TextPainter fitBarLabel(
   TextPainter painter(double size, int maxLines) => TextPainter(
     text: TextSpan(
       text: text,
-      style: TextStyle(color: color, fontSize: size),
+      style: TextStyle(
+        fontFamily: AppTextStyles.fontFamily,
+        color: color,
+        fontSize: size,
+      ),
     ),
     textDirection: ui.TextDirection.ltr,
     textAlign: TextAlign.center,
@@ -244,7 +252,10 @@ TextPainter fitBarLabel(
       final p = TextPainter(
         text: TextSpan(
           text: word,
-          style: TextStyle(fontSize: size),
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: size,
+          ),
         ),
         textDirection: ui.TextDirection.ltr,
       )..layout();
