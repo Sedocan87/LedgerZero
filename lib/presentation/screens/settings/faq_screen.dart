@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 
 class FaqScreen extends StatelessWidget {
   const FaqScreen({super.key});
@@ -20,7 +21,7 @@ class FaqScreen extends StatelessWidget {
     ];
     return Scaffold(
       appBar: AppBar(title: Text(l10n.faq)),
-      body: ListView(
+      body: CenteredListView(
         padding: const EdgeInsets.all(16),
         children: [
           for (final (question, answer) in entries)

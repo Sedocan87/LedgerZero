@@ -10,6 +10,7 @@ import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/data_providers.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/providers/notification_capture_providers.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/presentation/screens/settings/widgets/settings_section.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/transaction_draft.dart';
 import 'package:ledger_zero/services/notification_capture/card_notification_parser.dart';
@@ -257,56 +258,69 @@ class _CardNotificationsScreenState
     final app = await showModalBottomSheet<CandidateApp>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+      builder: (context) {
+        final maxHeight = MediaQuery.sizeOf(context).height * 0.75;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // At most half the sheet, scrolling on a short window, so
+                // that the list keeps room below it.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight / 2),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+                          child: Text(
+                            l10n.cardNotificationsPickAppTitle,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                          child: Text(
+                            candidates.isEmpty
+                                ? l10n.cardNotificationsNoCandidates
+                                : l10n.cardNotificationsPickAppHint,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final candidate in candidates)
+                        ListTile(
+                          leading: const Icon(Icons.apps),
+                          title: Text(candidate.label),
+                          subtitle: Text(switch (candidate.origin) {
+                            CandidateAppOrigin.active =>
+                              l10n.cardNotificationsOriginActive,
+                            CandidateAppOrigin.recent =>
+                              l10n.cardNotificationsOriginRecent,
+                            CandidateAppOrigin.known =>
+                              l10n.cardNotificationsOriginKnown,
+                          }),
+                          onTap: () => Navigator.pop(context, candidate),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
-                child: Text(
-                  l10n.cardNotificationsPickAppTitle,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(
-                  candidates.isEmpty
-                      ? l10n.cardNotificationsNoCandidates
-                      : l10n.cardNotificationsPickAppHint,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final candidate in candidates)
-                      ListTile(
-                        leading: const Icon(Icons.apps),
-                        title: Text(candidate.label),
-                        subtitle: Text(switch (candidate.origin) {
-                          CandidateAppOrigin.active =>
-                            l10n.cardNotificationsOriginActive,
-                          CandidateAppOrigin.recent =>
-                            l10n.cardNotificationsOriginRecent,
-                          CandidateAppOrigin.known =>
-                            l10n.cardNotificationsOriginKnown,
-                        }),
-                        onTap: () => Navigator.pop(context, candidate),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+        );
+      },
     );
     if (app == null || !mounted) {
       return;
@@ -451,7 +465,7 @@ class _CardNotificationsScreenState
       appBar: AppBar(title: Text(l10n.cardNotifications)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : CenteredListView(
               children: [
                 if (_error != null)
                   CaptureErrorBanner(

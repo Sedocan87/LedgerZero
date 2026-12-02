@@ -6,6 +6,7 @@ import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/providers/sync/sync_view_models.dart';
 import 'package:ledger_zero/presentation/providers/sync_providers.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/services/sync/sync_schema.dart';
 
 /// Local edits that lost against newer edits from another device.
@@ -22,7 +23,7 @@ class SyncConflictsScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.syncConflictsTitle)),
       body: conflicts.isEmpty
           ? Center(child: Text(l10n.syncConflictsEmpty))
-          : ListView(
+          : CenteredListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Text(l10n.syncConflictsExplanation),
@@ -155,26 +156,30 @@ class _ConflictCard extends ConsumerWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => controller.dismissConflict(conflict.id),
-                  child: Text(l10n.syncConflictDismiss),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () async {
-                    final ok = await controller.keepMine(conflict.id);
-                    if (!ok && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.syncConflictKeepFailed)),
-                      );
-                    }
-                  },
-                  child: Text(l10n.syncConflictKeepMine),
-                ),
-              ],
+            // Wraps where the two buttons do not fit side by side.
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => controller.dismissConflict(conflict.id),
+                    child: Text(l10n.syncConflictDismiss),
+                  ),
+                  FilledButton(
+                    onPressed: () async {
+                      final ok = await controller.keepMine(conflict.id);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.syncConflictKeepFailed)),
+                        );
+                      }
+                    },
+                    child: Text(l10n.syncConflictKeepMine),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

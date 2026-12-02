@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/core/constants/dimensions.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/theme_provider.dart';
+import 'package:ledger_zero/presentation/screens/settings/widgets/centered_list_view.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_card.dart';
 
 class AccessibilitySettingsScreen extends ConsumerWidget {
@@ -15,7 +16,7 @@ class AccessibilitySettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.accessibility)),
-      body: ListView(
+      body: CenteredListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
           Text(

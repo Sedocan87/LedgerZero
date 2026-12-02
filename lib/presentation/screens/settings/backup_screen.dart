@@ -8,6 +8,7 @@ import 'package:ledger_zero/core/utils/picked_file.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/backup_providers.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_button.dart';
 import 'package:ledger_zero/presentation/widgets/security/password_strength_meter.dart';
 import 'package:ledger_zero/core/utils/logger.dart';
@@ -205,6 +206,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.restoreSuccessTitle),
           content: Text(l10n.restoreSuccessMessage),
           actions: [
@@ -380,6 +382,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.autoBackupDeleteAll),
         content: Text(l10n.autoBackupDeleteAllConfirm(count)),
         actions: [
@@ -538,6 +541,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final go = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: Text(message),
           actions: [
@@ -763,134 +767,137 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final nudge = ref.watch(backupNudgeProvider).value ?? false;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.backupAndExport)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (nudge) ...[
-              Card(
-                key: const ValueKey('backupNudge'),
-                color: Theme.of(context).colorScheme.errorContainer,
-                child: ListTile(
-                  leading: const Icon(Icons.warning_amber),
-                  title: Text(l10n.backupNudgeTitle),
-                  subtitle: Text(l10n.backupNudgeMessage),
-                  trailing: TextButton(
-                    onPressed: () => _passwordFocus.requestFocus(),
-                    child: Text(l10n.backupNudgeTitle),
+      // One column on a wide window; the gutters scroll with it.
+      body: ContentWidthBuilder(
+        builder: (context, gutter) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16 + gutter, 16, 16 + gutter, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (nudge) ...[
+                Card(
+                  key: const ValueKey('backupNudge'),
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: ListTile(
+                    leading: const Icon(Icons.warning_amber),
+                    title: Text(l10n.backupNudgeTitle),
+                    subtitle: Text(l10n.backupNudgeMessage),
+                    trailing: TextButton(
+                      onPressed: () => _passwordFocus.requestFocus(),
+                      child: Text(l10n.backupNudgeTitle),
+                    ),
                   ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              // The data is on this phone and, with Android backup on, in
+              // its end-to-end encrypted cloud copy (docs/SECURITY.md).
+              Card(
+                key: const ValueKey('backupDataLossWarning'),
+                child: ListTile(
+                  leading: const Icon(Icons.phone_android),
+                  title: Text(l10n.dataLossWarning),
                 ),
               ),
               const SizedBox(height: 16),
-            ],
-            // The data is on this phone and, with Android backup on, in
-            // its end-to-end encrypted cloud copy (docs/SECURITY.md).
-            Card(
-              key: const ValueKey('backupDataLossWarning'),
-              child: ListTile(
-                leading: const Icon(Icons.phone_android),
-                title: Text(l10n.dataLossWarning),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildAndroidBackupSection(l10n),
-            const SizedBox(height: 32),
-            _buildAutoBackupSection(l10n),
-            const SizedBox(height: 32),
-            Text(
-              l10n.backupCreateTitle,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.backupCreateExplanation),
-            const SizedBox(height: 8),
-            Text(l10n.backupSaveToExplanation),
-            const SizedBox(height: 8),
-            Text(l10n.restoreSyncKeyNote),
-            if (personal) ...[
-              const SizedBox(height: 8),
+              _buildAndroidBackupSection(l10n),
+              const SizedBox(height: 32),
+              _buildAutoBackupSection(l10n),
+              const SizedBox(height: 32),
               Text(
-                l10n.backupPersonalNote,
-                key: const ValueKey('backupPersonalNote'),
+                l10n.backupCreateTitle,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-            ],
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Form(
-                  key: _formKey,
+              const SizedBox(height: 8),
+              Text(l10n.backupCreateExplanation),
+              const SizedBox(height: 8),
+              Text(l10n.backupSaveToExplanation),
+              const SizedBox(height: 8),
+              Text(l10n.restoreSyncKeyNote),
+              if (personal) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.backupPersonalNote,
+                  key: const ValueKey('backupPersonalNote'),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Focus(
+                          focusNode: _passwordFocus,
+                          child: NewPasswordFields(
+                            controller: _passwordController,
+                            confirmController: _confirmPasswordController,
+                            label: l10n.backupPasswordLabel,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        AppButton.primary(
+                          key: const Key('backup.saveTo'),
+                          label: _isLoading
+                              ? l10n.backupCreating
+                              : l10n.backupSaveTo,
+                          onPressed: _isLoading
+                              ? null
+                              : () => _createBackup(save: true),
+                        ),
+                        const SizedBox(height: 8),
+                        AppButton.secondary(
+                          key: const Key('backup.share'),
+                          label: l10n.backupShare,
+                          onPressed: _isLoading
+                              ? null
+                              : () => _createBackup(save: false),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
+              Text(
+                l10n.restoreTitle,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(l10n.restoreExplanation),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Focus(
-                        focusNode: _passwordFocus,
-                        child: NewPasswordFields(
-                          controller: _passwordController,
-                          confirmController: _confirmPasswordController,
-                          label: l10n.backupPasswordLabel,
-                        ),
+                      AppButton.secondary(
+                        label: l10n.restoreFromFile,
+                        onPressed: _isLoading ? null : _restoreBackup,
                       ),
                       const SizedBox(height: 16),
-                      AppButton.primary(
-                        key: const Key('backup.saveTo'),
-                        label: _isLoading
-                            ? l10n.backupCreating
-                            : l10n.backupSaveTo,
-                        onPressed: _isLoading
-                            ? null
-                            : () => _createBackup(save: true),
-                      ),
-                      const SizedBox(height: 8),
                       AppButton.secondary(
-                        key: const Key('backup.share'),
-                        label: l10n.backupShare,
-                        onPressed: _isLoading
-                            ? null
-                            : () => _createBackup(save: false),
+                        key: const Key('autoBackup.restore'),
+                        label: l10n.autoBackupRestore,
+                        onPressed: _isLoading ? null : _restoreAutoBackup,
+                      ),
+                      const SizedBox(height: 16),
+                      AppButton.secondary(
+                        label: l10n.restoreSelective,
+                        onPressed: _isLoading ? null : _selectiveRestore,
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 32),
-            Text(
-              l10n.restoreTitle,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.restoreExplanation),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppButton.secondary(
-                      label: l10n.restoreFromFile,
-                      onPressed: _isLoading ? null : _restoreBackup,
-                    ),
-                    const SizedBox(height: 16),
-                    AppButton.secondary(
-                      key: const Key('autoBackup.restore'),
-                      label: l10n.autoBackupRestore,
-                      onPressed: _isLoading ? null : _restoreAutoBackup,
-                    ),
-                    const SizedBox(height: 16),
-                    AppButton.secondary(
-                      label: l10n.restoreSelective,
-                      onPressed: _isLoading ? null : _selectiveRestore,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            _buildExportSection(l10n),
-          ],
+              const SizedBox(height: 32),
+              _buildExportSection(l10n),
+            ],
+          ),
         ),
       ),
     );
@@ -940,24 +947,24 @@ class _NewBackupPasswordDialogState extends State<_NewBackupPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      // Title and fields scroll on a short window with the keyboard up.
+      scrollable: true,
       title: Text(widget.title),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(widget.explanation),
-              const SizedBox(height: 16),
-              NewPasswordFields(
-                controller: _controller,
-                confirmController: _confirm,
-                label: widget.label,
-                onSubmitted: _submit,
-              ),
-            ],
-          ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.explanation),
+            const SizedBox(height: 16),
+            NewPasswordFields(
+              controller: _controller,
+              confirmController: _confirm,
+              label: widget.label,
+              onSubmitted: _submit,
+            ),
+          ],
         ),
       ),
       actions: [
@@ -1004,6 +1011,7 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.title),
       content: TextField(
         controller: _controller,
