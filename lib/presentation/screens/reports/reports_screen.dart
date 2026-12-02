@@ -343,18 +343,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: AppBarTitle(l10n.reports),
-        actions: [
-          const ReportCategoryFilter(),
-          IconButton(
-            icon: const Icon(Icons.ios_share),
-            tooltip: l10n.export,
-            onPressed: _showExportDialog,
-          ),
-          const ReportDateSelector(),
-          const SettingsAction(),
-        ],
+      appBar: ContentAlignedAppBar(
+        maxWidth: kReportsMaxWidth,
+        appBar: AppBar(
+          title: AppBarTitle(l10n.reports),
+          actions: [
+            const ReportCategoryFilter(),
+            IconButton(
+              icon: const Icon(Icons.ios_share),
+              tooltip: l10n.export,
+              onPressed: _showExportDialog,
+            ),
+            const ReportDateSelector(),
+            const SettingsAction(),
+          ],
+        ),
       ),
       // The gutter is part of the scroll view's padding, so the whole width
       // scrolls and the scrollbar stays at the window's edge.

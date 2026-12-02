@@ -61,10 +61,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.home),
-        centerTitle: false,
-        actions: const [SettingsAction()],
+      appBar: ContentAlignedAppBar(
+        appBar: AppBar(
+          title: Text(l10n.home),
+          centerTitle: false,
+          actions: const [SettingsAction()],
+        ),
       ),
       body: hasAccountsAsync.when(
         data: (hasAccounts) {

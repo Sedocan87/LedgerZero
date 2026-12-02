@@ -114,6 +114,12 @@ class _ReorderCategoriesScreenState
               ListTile(
                 key: Key(category.id),
                 title: Text(category.name),
+                // The 48 dp handle ends 4 dp from the edge, so its icon stays
+                // where the plain icon was.
+                contentPadding: const EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: 4,
+                ),
                 // Drags at once with a finger or the mouse, and moves the
                 // row with Alt or Ctrl + arrow keys; a long-press anywhere
                 // on the row still drags it on a phone.

@@ -49,87 +49,91 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: _isSearching
-            // Not wider than the list's column.
-            ? ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: l10n.accountSearchHint,
-                    border: InputBorder.none,
+      appBar: ContentAlignedAppBar(
+        appBar: AppBar(
+          title: _isSearching
+              // Not wider than the list's column.
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+                  child: TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: l10n.accountSearchHint,
+                      border: InputBorder.none,
+                    ),
+                    style: Theme.of(context).textTheme.titleLarge,
+                    onChanged: (value) {
+                      ref
+                          .read(accountFilterProvider.notifier)
+                          .update(
+                            (state) => state.copyWith(searchQuery: value),
+                          );
+                    },
                   ),
-                  style: Theme.of(context).textTheme.titleLarge,
-                  onChanged: (value) {
+                )
+              : AppBarTitle(l10n.accounts),
+          actions: [
+            if (_isSearching)
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: l10n.clearSearch,
+                onPressed: () {
+                  setState(() {
+                    _isSearching = false;
+                    _searchController.clear();
                     ref
                         .read(accountFilterProvider.notifier)
-                        .update((state) => state.copyWith(searchQuery: value));
-                  },
-                ),
+                        .update((state) => state.copyWith(searchQuery: ''));
+                  });
+                },
               )
-            : AppBarTitle(l10n.accounts),
-        actions: [
-          if (_isSearching)
-            IconButton(
-              icon: const Icon(Icons.close),
-              tooltip: l10n.clearSearch,
-              onPressed: () {
-                setState(() {
-                  _isSearching = false;
-                  _searchController.clear();
-                  ref
-                      .read(accountFilterProvider.notifier)
-                      .update((state) => state.copyWith(searchQuery: ''));
-                });
+            else
+              IconButton(
+                icon: const Icon(Icons.search),
+                tooltip: l10n.search,
+                onPressed: () {
+                  setState(() {
+                    _isSearching = true;
+                  });
+                },
+              ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.filter_list),
+              tooltip: l10n.filter,
+              onSelected: (value) {
+                if (value == 'showClosed') {
+                  final current = ref.read(accountFilterProvider);
+                  ref.read(accountFilterProvider.notifier).state = current
+                      .copyWith(showClosed: !current.showClosed);
+                }
               },
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.search),
-              tooltip: l10n.search,
-              onPressed: () {
-                setState(() {
-                  _isSearching = true;
-                });
+              itemBuilder: (context) {
+                final filter = ref.read(accountFilterProvider);
+                return [
+                  CheckedPopupMenuItem(
+                    value: 'showClosed',
+                    checked: filter.showClosed,
+                    child: Text(l10n.accountShowClosed),
+                  ),
+                ];
               },
             ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.filter_list),
-            tooltip: l10n.filter,
-            onSelected: (value) {
-              if (value == 'showClosed') {
-                final current = ref.read(accountFilterProvider);
-                ref.read(accountFilterProvider.notifier).state = current
-                    .copyWith(showClosed: !current.showClosed);
-              }
-            },
-            itemBuilder: (context) {
-              final filter = ref.read(accountFilterProvider);
-              return [
-                CheckedPopupMenuItem(
-                  value: 'showClosed',
-                  checked: filter.showClosed,
-                  child: Text(l10n.accountShowClosed),
-                ),
-              ];
-            },
-          ),
-          const InfoButton(HelpTopic.accounts),
-          PopupMenuButton<AccountSortOption>(
-            icon: const Icon(Icons.sort),
-            tooltip: l10n.sort,
-            onSelected: (option) {
-              ref.read(accountSortProvider.notifier).state = option;
-            },
-            itemBuilder: (context) => [
-              for (final option in AccountSortOption.values)
-                PopupMenuItem(value: option, child: Text(option.label(l10n))),
-            ],
-          ),
-          const SettingsAction(),
-        ],
+            const InfoButton(HelpTopic.accounts),
+            PopupMenuButton<AccountSortOption>(
+              icon: const Icon(Icons.sort),
+              tooltip: l10n.sort,
+              onSelected: (option) {
+                ref.read(accountSortProvider.notifier).state = option;
+              },
+              itemBuilder: (context) => [
+                for (final option in AccountSortOption.values)
+                  PopupMenuItem(value: option, child: Text(option.label(l10n))),
+              ],
+            ),
+            const SettingsAction(),
+          ],
+        ),
       ),
       body: accountsAsync.when(
         data: (accounts) {

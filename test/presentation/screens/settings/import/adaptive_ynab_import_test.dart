@@ -8,7 +8,6 @@ import 'package:ledger_zero/presentation/providers/database_provider.dart';
 import 'package:ledger_zero/presentation/screens/settings/import/ynab/ynab_import_screen.dart';
 import 'package:ledger_zero/presentation/screens/settings/import/ynab/ynab_import_state.dart';
 import 'package:ledger_zero/presentation/screens/settings/import/ynab/ynab_import_view_model.dart';
-import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/services/import/models/ynab_import_data.dart';
 import 'package:ledger_zero/services/import/ynab_data_mapper.dart';
 import 'package:ledger_zero/services/import/ynab_import_service.dart';
@@ -151,7 +150,7 @@ void main() {
     expectCentered(
       tester,
       button,
-      width: kContentMaxWidth - 32,
+      width: kYnabStepMaxWidth,
       window: TestWindows.tablet.width,
     );
     await setWindowSize(tester, TestWindows.phone);

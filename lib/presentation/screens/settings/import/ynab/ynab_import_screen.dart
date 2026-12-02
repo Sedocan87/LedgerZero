@@ -14,6 +14,10 @@ import 'package:ledger_zero/presentation/screens/settings/import/ynab/ynab_impor
 import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/services/import/ynab_data_mapper.dart';
 
+/// The widest a step of the YNAB import gets, except the preview: a short
+/// text over a few buttons (like an onboarding page).
+const double kYnabStepMaxWidth = 560;
+
 class YnabImportScreen extends ConsumerWidget {
   const YnabImportScreen({super.key});
 
@@ -50,9 +54,16 @@ class YnabImportScreen extends ConsumerWidget {
           ],
         ),
         // A centered column on a wide window; the gutter is part of the
-        // step's scroll padding, so the whole width scrolls.
+        // step's scroll padding, so the whole width scrolls. The preview
+        // (lists and mappings) takes the full content width; the other
+        // steps are a line or two of text over a few buttons and keep to
+        // a narrower column, so the buttons are not stretched across a
+        // tablet.
         body: SafeArea(
           child: ContentWidthBuilder(
+            maxWidth: state.currentStep == YnabImportStep.preview
+                ? kContentMaxWidth
+                : kYnabStepMaxWidth + 32,
             builder: (context, gutter) => Column(
               children: [
                 Expanded(

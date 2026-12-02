@@ -176,101 +176,103 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen>
     ThemeData theme,
   ) {
     return Scaffold(
-      appBar: AppBar(
-        title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: l10n.search,
-                  border: InputBorder.none,
-                  hintStyle: TextStyle(
-                    color: theme.colorScheme.onSurfaceVariant,
+      appBar: ContentAlignedAppBar(
+        appBar: AppBar(
+          title: _isSearching
+              ? TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: l10n.search,
+                    border: InputBorder.none,
+                    hintStyle: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                style: TextStyle(color: theme.colorScheme.onSurface),
-                onChanged: (value) {
-                  ref.read(budgetSearchQueryProvider.notifier).state = value;
+                  style: TextStyle(color: theme.colorScheme.onSurface),
+                  onChanged: (value) {
+                    ref.read(budgetSearchQueryProvider.notifier).state = value;
+                  },
+                )
+              // The month is the title: chevrons step a month, the name
+              // opens the month picker.
+              : MonthSelector(key: _tutorialKeys.monthSelector),
+          centerTitle: false,
+          titleSpacing: _isSearching ? null : 4,
+          actions: [
+            if (!_isSearching) ...[
+              IconButton(
+                icon: const Icon(Icons.search),
+                tooltip: l10n.search,
+                onPressed: _toggleSearch,
+              ),
+              // View mode, categories, templates and the month operations.
+              PopupMenuButton<String>(
+                key: const Key('budget.menu'),
+                onSelected: (value) async {
+                  if (value == 'view_mode') {
+                    final current = ref.read(budgetViewModeProvider);
+                    ref
+                        .read(budgetViewModeProvider.notifier)
+                        .state = current == BudgetViewMode.standard
+                        ? BudgetViewMode.comparison
+                        : BudgetViewMode.standard;
+                  } else if (value == 'categories') {
+                    await context.pushNamed('categories');
+                  } else if (value == 'save_template') {
+                    await showSaveTemplateDialog(context, ref);
+                  } else if (value == 'apply_template') {
+                    await showApplyTemplateDialog(context, ref);
+                  } else if (value == 'copy_previous') {
+                    await _copyPreviousMonth();
+                  } else if (value == 'auto_fill') {
+                    await showAutoFillSettingsDialog(context, ref);
+                  } else if (value == 'reset') {
+                    await _resetBudget();
+                  }
                 },
-              )
-            // The month is the title: chevrons step a month, the name
-            // opens the month picker.
-            : MonthSelector(key: _tutorialKeys.monthSelector),
-        centerTitle: false,
-        titleSpacing: _isSearching ? null : 4,
-        actions: [
-          if (!_isSearching) ...[
-            IconButton(
-              icon: const Icon(Icons.search),
-              tooltip: l10n.search,
-              onPressed: _toggleSearch,
-            ),
-            // View mode, categories, templates and the month operations.
-            PopupMenuButton<String>(
-              key: const Key('budget.menu'),
-              onSelected: (value) async {
-                if (value == 'view_mode') {
-                  final current = ref.read(budgetViewModeProvider);
-                  ref
-                      .read(budgetViewModeProvider.notifier)
-                      .state = current == BudgetViewMode.standard
-                      ? BudgetViewMode.comparison
-                      : BudgetViewMode.standard;
-                } else if (value == 'categories') {
-                  await context.pushNamed('categories');
-                } else if (value == 'save_template') {
-                  await showSaveTemplateDialog(context, ref);
-                } else if (value == 'apply_template') {
-                  await showApplyTemplateDialog(context, ref);
-                } else if (value == 'copy_previous') {
-                  await _copyPreviousMonth();
-                } else if (value == 'auto_fill') {
-                  await showAutoFillSettingsDialog(context, ref);
-                } else if (value == 'reset') {
-                  await _resetBudget();
-                }
-              },
-              itemBuilder: (context) => [
-                CheckedPopupMenuItem(
-                  value: 'view_mode',
-                  checked:
-                      ref.read(budgetViewModeProvider) ==
-                      BudgetViewMode.comparison,
-                  child: Text(l10n.budgetViewProgress),
-                ),
-                PopupMenuItem(
-                  value: 'categories',
-                  child: Text(l10n.manageCategories),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'save_template',
-                  child: _ProMenuLabel(l10n.saveAsTemplate),
-                ),
-                PopupMenuItem(
-                  value: 'apply_template',
-                  child: _ProMenuLabel(l10n.applyTemplate),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'copy_previous',
-                  child: Text(l10n.copyFromPreviousMonth),
-                ),
-                PopupMenuItem(
-                  value: 'auto_fill',
-                  child: _ProMenuLabel(l10n.autoFillMenu),
-                ),
-                PopupMenuItem(value: 'reset', child: Text(l10n.resetBudget)),
-              ],
-            ),
-            const SettingsAction(),
-          ] else
-            IconButton(
-              icon: const Icon(Icons.close),
-              tooltip: l10n.close,
-              onPressed: _toggleSearch,
-            ),
-        ],
+                itemBuilder: (context) => [
+                  CheckedPopupMenuItem(
+                    value: 'view_mode',
+                    checked:
+                        ref.read(budgetViewModeProvider) ==
+                        BudgetViewMode.comparison,
+                    child: Text(l10n.budgetViewProgress),
+                  ),
+                  PopupMenuItem(
+                    value: 'categories',
+                    child: Text(l10n.manageCategories),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'save_template',
+                    child: _ProMenuLabel(l10n.saveAsTemplate),
+                  ),
+                  PopupMenuItem(
+                    value: 'apply_template',
+                    child: _ProMenuLabel(l10n.applyTemplate),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'copy_previous',
+                    child: Text(l10n.copyFromPreviousMonth),
+                  ),
+                  PopupMenuItem(
+                    value: 'auto_fill',
+                    child: _ProMenuLabel(l10n.autoFillMenu),
+                  ),
+                  PopupMenuItem(value: 'reset', child: Text(l10n.resetBudget)),
+                ],
+              ),
+              const SettingsAction(),
+            ] else
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: l10n.close,
+                onPressed: _toggleSearch,
+              ),
+          ],
+        ),
       ),
       // One centered column (banner, cards, column headings and rows) at
       // most kContentMaxWidth wide. The gutters are padding inside the

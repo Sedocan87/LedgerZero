@@ -197,10 +197,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     TransactionLookups lookups,
   ) {
     return Scaffold(
-      appBar: AppBar(
-        title: _buildAppBarTitle(state, l10n),
-        leading: _buildAppBarLeading(state),
-        actions: _buildAppBarActions(state, state.transactions.asData?.value),
+      appBar: _alignWithColumn(
+        AppBar(
+          title: _buildAppBarTitle(state, l10n),
+          leading: _buildAppBarLeading(state),
+          actions: _buildAppBarActions(state, state.transactions.asData?.value),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.read(_provider.notifier).refresh(),
@@ -379,6 +381,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       child: item,
     );
   }
+
+  /// As a tab, the bar lines up with the list's centered column; as a
+  /// full-screen page (a fixed filter) it keeps its back arrow at the
+  /// window's edge, like every other page above the tabs.
+  PreferredSizeWidget _alignWithColumn(AppBar appBar) =>
+      widget.fixedFilter == null
+      ? ContentAlignedAppBar(appBar: appBar)
+      : appBar;
 
   Widget _buildAppBarTitle(TransactionsState state, AppLocalizations l10n) {
     if (state.isMultiSelectMode) {

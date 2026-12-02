@@ -115,6 +115,58 @@ class ContentWidth extends StatelessWidget {
   );
 }
 
+/// Lines a tab's app bar up with its centered content column: on a wide
+/// window the title starts where the column starts and the actions end
+/// where it ends, instead of sitting at the two edges of a tablet. The
+/// bar's background still spans the whole width. Where the content fills
+/// the width (every phone) the bar is unchanged.
+///
+/// ```dart
+/// appBar: ContentAlignedAppBar(appBar: AppBar(title: …, actions: …)),
+/// ```
+///
+/// It works through the side insets the bar already respects (an `AppBar`
+/// keeps its title and actions inside `MediaQuery.padding`), so it takes
+/// any `AppBar`, also one that swaps its title for a search field.
+class ContentAlignedAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  const ContentAlignedAppBar({
+    required this.appBar,
+    this.maxWidth = kContentMaxWidth,
+    super.key,
+  });
+
+  final PreferredSizeWidget appBar;
+  final double maxWidth;
+
+  @override
+  Size get preferredSize => appBar.preferredSize;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final media = MediaQuery.of(context);
+      // Inside the side insets, as the column itself is measured.
+      final gutter = contentGutter(
+        constraints.maxWidth - media.padding.horizontal,
+        maxWidth: maxWidth,
+      );
+      // Always a `MediaQuery`, so crossing the width where the gutter
+      // appears changes data, not the tree (a search field in the bar
+      // keeps its text and focus).
+      return MediaQuery(
+        data: media.copyWith(
+          padding: media.padding.copyWith(
+            left: media.padding.left + gutter,
+            right: media.padding.right + gutter,
+          ),
+        ),
+        child: appBar,
+      );
+    },
+  );
+}
+
 /// Where the floating action button of a screen with a centered content
 /// column sits: `endFloat`, moved in by the column's gutter. On a wide
 /// window the button stays at the corner of the column instead of far away

@@ -149,6 +149,72 @@ void main() {
     expect(wide.top, (await fab(TestWindows.tablet, standard)).top);
   });
 
+  testWidgets('a tab app bar lines up with the centered column', (
+    tester,
+  ) async {
+    Future<void> pump(Size size, {EdgeInsets insets = EdgeInsets.zero}) async {
+      await setWindowSize(tester, size);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(size: size, padding: insets),
+            child: Scaffold(
+              appBar: ContentAlignedAppBar(
+                appBar: AppBar(
+                  title: const TextField(key: Key('search')),
+                  actions: [
+                    IconButton(
+                      key: const Key('action'),
+                      icon: const Icon(Icons.settings),
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    await pump(TestWindows.phone);
+    final phoneTitle = tester.getRect(find.byKey(const Key('search')));
+    final phoneAction = tester.getRect(find.byKey(const Key('action')));
+    final state = tester.state(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'rent');
+
+    // A tablet: title and action moved in by the gutter; the bar itself
+    // still spans the window, and the field kept its State and text.
+    await pump(TestWindows.tablet);
+    final gutter = contentGutter(TestWindows.tablet.width);
+    expect(
+      tester.getRect(find.byKey(const Key('search'))).left,
+      phoneTitle.left + gutter,
+    );
+    expect(
+      tester.getRect(find.byKey(const Key('action'))).right,
+      TestWindows.tablet.width -
+          gutter -
+          (TestWindows.phone.width - phoneAction.right),
+    );
+    expect(tester.getSize(find.byType(AppBar)).width, TestWindows.tablet.width);
+    expect(tester.state(find.byType(TextField)), same(state));
+    expect(find.text('rent'), findsOneWidget);
+
+    // An inset at one side (a cutout): the gutters are measured inside it.
+    await pump(TestWindows.tablet, insets: const EdgeInsets.only(right: 80));
+    final inner = contentGutter(TestWindows.tablet.width - 80);
+    expect(
+      tester.getRect(find.byKey(const Key('search'))).left,
+      phoneTitle.left + inner,
+    );
+
+    // Back on a phone: exactly where a plain app bar puts them.
+    await pump(TestWindows.phone);
+    expect(tester.getRect(find.byKey(const Key('search'))), phoneTitle);
+    expect(tester.getRect(find.byKey(const Key('action'))), phoneAction);
+  });
+
   testWidgets('plusSafeBottom adds the navigation bar inset', (tester) async {
     late EdgeInsets padding;
     await tester.pumpWidget(
