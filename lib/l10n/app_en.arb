@@ -129,6 +129,10 @@
   "hidden": "Hidden",
   "reorderGroups": "Reorder Groups",
   "reorderCategories": "Reorder Categories",
+  "reorderHandle": "Reorder",
+  "@reorderHandle": {
+    "description": "Tooltip and screen reader name of the drag handle of a row in a list that can be reordered (category groups, categories, rules)"
+  },
   "color": "Color",
   "icon": "Icon",
   "merge": "Merge",

@@ -118,6 +118,25 @@ void main() {
       await unmountScreen(tester);
     });
 
+    testWidgets('the list ends above the system navigation bar', (
+      tester,
+    ) async {
+      // 48 dp, in the test window's physical pixels.
+      final insets = FakeViewPadding(bottom: 48 * tester.view.devicePixelRatio);
+      tester.view
+        ..padding = insets
+        ..viewPadding = insets;
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await pump(tester, const RulesScreen());
+      final list = tester.widget<ReorderableListView>(
+        find.byType(ReorderableListView),
+      );
+      expect(list.padding!.bottom, 48);
+      expect(find.byTooltip('Reorder'), findsNWidgets(3));
+      await unmountScreen(tester);
+    });
+
     testWidgets('Alt + arrow on the handle moves a rule and saves the order '
         'as a drag does; the focus follows the rule', (tester) async {
       await pump(tester, const RulesScreen());

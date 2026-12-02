@@ -247,6 +247,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reorderCategories => 'Kategorien sortieren';
 
   @override
+  String get reorderHandle => 'Sortieren';
+
+  @override
   String get color => 'Farbe';
 
   @override

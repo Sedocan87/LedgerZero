@@ -62,7 +62,10 @@ manifest), so the work is layout and input.
 - Colour swatches in the account form are 48 dp targets with a focus ring:
   each sits 4 dp further in, the row is 8 dp taller.
 - The full-screen forms and the account page end their scroll above the
-  system navigation bar instead of under it.
+  system navigation bar instead of under it. So do the three reorder
+  lists (category groups, categories, rules; a `ReorderableListView` adds
+  no inset by itself) and the Settings pages that set their own padding.
+- The drag handle of a reorder row is named "Reorder" for screen readers.
 - On an account page with a card payment block and very little height the
   header scrolls away with the rows.
 - The filter sheet and the payee picker stay above the on-screen keyboard.

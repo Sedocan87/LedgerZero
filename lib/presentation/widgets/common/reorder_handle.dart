@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ledger_zero/l10n/app_localizations.dart';
 
 /// The drag handle of a row in a reorderable list, usable with touch, mouse
 /// and keyboard:
@@ -8,7 +9,9 @@ import 'package:flutter/services.dart';
 ///   the grab cursor over it;
 /// - it takes keyboard focus (Tab) with a visible highlight, and Alt or
 ///   Ctrl with arrow up / arrow down moves the row one place. The focus
-///   follows the row, so it can be moved several places in a row.
+///   follows the row, so it can be moved several places in a row;
+/// - it has a name ("Reorder") for screen readers and as a tooltip under
+///   the mouse.
 ///
 /// Use it inside a `ReorderableListView` or `SliverReorderableList` item
 /// (set `buildDefaultDragHandles: false` if the row should not also start a
@@ -108,7 +111,9 @@ class _ReorderHandleState extends State<ReorderHandle> {
         : _hovered
         ? scheme.onSurface.withValues(alpha: 0.08)
         : null;
-    return ReorderableDragStartListener(
+    // Without the app's localizations (a bare test app) it has no name.
+    final name = AppLocalizations.of(context)?.reorderHandle;
+    final handle = ReorderableDragStartListener(
       index: widget.index,
       child: FocusableActionDetector(
         focusNode: _focusNode,
@@ -143,6 +148,16 @@ class _ReorderHandleState extends State<ReorderHandle> {
           ),
         ),
       ),
+    );
+    if (name == null) {
+      return handle;
+    }
+    return Tooltip(
+      message: name,
+      // Under the mouse and for screen readers; a finger on the handle
+      // drags the row.
+      triggerMode: TooltipTriggerMode.manual,
+      child: handle,
     );
   }
 }

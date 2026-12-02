@@ -15,6 +15,7 @@ import 'package:ledger_zero/presentation/widgets/common/app_button.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_loading_indicator.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
 import 'package:ledger_zero/presentation/widgets/common/reorder_handle.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/core/utils/logger.dart';
 import 'package:go_router/go_router.dart';
 
@@ -304,7 +305,11 @@ class RulesScreen extends ConsumerWidget {
                 return ContentWidthBuilder(
                   builder: (context, gutter) => ReorderableListView.builder(
                     buildDefaultDragHandles: false,
-                    padding: EdgeInsets.symmetric(horizontal: gutter),
+                    // A reorderable list adds no inset of its own: the last
+                    // rule ends above the system navigation bar.
+                    padding: EdgeInsets.symmetric(
+                      horizontal: gutter,
+                    ).plusSafeBottom(context),
                     itemCount: rules.length,
                     onReorderItem: move,
                     itemBuilder: (context, index) {

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ledger_zero/core/providers/shared_preferences_provider.dart';
+import 'package:ledger_zero/domain/entities/payee.dart';
 import 'package:ledger_zero/domain/services/transaction_service_types.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/database_provider.dart';
@@ -196,6 +197,63 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.next);
       await h.settle(tester);
       expect(h.fieldText(tester, 'Payee'), 'Corner Shop');
+    });
+
+    dbTestWidgets('with several suggestions the first arrow down highlights '
+        'the first one, the next ones move on', (tester) async {
+      await h.t.payees.createPayee(
+        Payee(id: 'cafe', name: 'Corner Cafe', createdAt: DateTime.utc(2024)),
+      );
+      await h.t.payees.createPayee(
+        Payee(id: 'bar', name: 'Corner Bar', createdAt: DateTime.utc(2024)),
+      );
+      await pumpForm(tester, TestWindows.tablet);
+      await tester.showKeyboard(payeeField());
+      await tester.enterText(payeeField(), 'Cor');
+      await h.settle(tester);
+
+      // The suggestions in the order they are shown, and which is marked.
+      List<ListTile> tiles() => tester
+          .widgetList<ListTile>(
+            find.descendant(
+              of: find.byType(ListView),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is ListTile &&
+                    w.title is Text &&
+                    (w.title! as Text).data!.startsWith('Corner'),
+              ),
+            ),
+          )
+          .toList();
+      List<bool> marked() => [for (final t in tiles()) t.selected];
+      expect(tiles(), hasLength(3));
+      expect(marked(), [false, false, false]);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(marked(), [true, false, false], reason: 'the first one first');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(marked(), [false, true, false]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(marked(), [false, false, true]);
+
+      // New text hides the highlight; the next arrow down starts at the
+      // first suggestion again, not where the highlight was left.
+      await tester.enterText(payeeField(), 'Corn');
+      await h.settle(tester);
+      expect(marked(), [false, false, false]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(marked(), [true, false, false]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      final second = (tiles()[1].title! as Text).data!;
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await h.settle(tester);
+      expect(h.fieldText(tester, 'Payee'), second);
     });
 
     dbTestWidgets('typing after the arrows: Enter keeps the typed name', (

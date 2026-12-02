@@ -202,6 +202,29 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('a key pressed with Ctrl, Cmd or Alt is a shortcut, not a '
+        'digit', (tester) async {
+      await pump(tester);
+      await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit7);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.pump();
+      expect(find.text('75'), findsOneWidget);
+      for (final modifier in [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.metaLeft,
+        LogicalKeyboardKey.altLeft,
+      ]) {
+        await tester.sendKeyDownEvent(modifier);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1, character: '1');
+        await tester.sendKeyUpEvent(modifier);
+        await tester.pump();
+        expect(find.text('75'), findsOneWidget, reason: modifier.keyLabel);
+        expect(find.text('751'), findsNothing, reason: modifier.keyLabel);
+      }
+      await unmount(tester);
+    });
+
     testWidgets('typed arithmetic is evaluated on Enter', (tester) async {
       await pump(tester);
       await open(tester);

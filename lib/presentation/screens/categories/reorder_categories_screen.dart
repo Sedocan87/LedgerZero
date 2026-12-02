@@ -6,6 +6,7 @@ import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/core/utils/logger.dart';
 import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/reorder_handle.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 
 class ReorderCategoriesScreen extends ConsumerStatefulWidget {
   final String groupId;
@@ -107,7 +108,11 @@ class _ReorderCategoriesScreenState
       // A centered column on a wide window; the gutters scroll too.
       body: ContentWidthBuilder(
         builder: (context, gutter) => ReorderableListView(
-          padding: EdgeInsets.symmetric(horizontal: gutter),
+          // A reorderable list adds no inset of its own: the last row ends
+          // above the system navigation bar.
+          padding: EdgeInsets.symmetric(
+            horizontal: gutter,
+          ).plusSafeBottom(context),
           onReorderItem: _move,
           children: [
             for (final (index, category) in _categories!.indexed)

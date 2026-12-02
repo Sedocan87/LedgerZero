@@ -60,10 +60,13 @@ Charts are drawn without animation.
 * **Reorder lists** (category groups, categories, rules) have
   `ReorderHandle`: it drags at once with a finger or a mouse (grab
   cursor), takes focus, and Alt or Ctrl with arrow up/down moves the row
-  while the focus follows it.
+  while the focus follows it. It is named "Reorder" (tooltip under the
+  mouse, name for a screen reader).
 * The amount calculator takes a hardware keyboard: digits, the decimal
-  separator, `+ - * / =`, Backspace, Enter for OK. The payee field's
-  suggestions follow the arrow keys.
+  separator, `+ - * / =`, Backspace, Enter for OK (a key pressed with
+  Ctrl, Cmd or Alt is left to shortcuts). The payee field's suggestions
+  follow the arrow keys: the first arrow down marks the first suggestion,
+  Enter takes the marked one.
 * Colour swatches, the paged balance block on Home and the calculator
   keys show hover and focus (they were bare gesture detectors or painted
   over their ink).

@@ -250,6 +250,25 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('the list ends above the system navigation bar and every '
+        'handle has a name', (tester) async {
+      // 48 dp, in the test window's physical pixels.
+      final insets = FakeViewPadding(bottom: 48 * tester.view.devicePixelRatio);
+      tester.view
+        ..padding = insets
+        ..viewPadding = insets;
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await pump(tester, const ReorderGroupsScreen());
+      final list = tester.widget<ReorderableListView>(
+        find.byType(ReorderableListView),
+      );
+      expect(list.padding!.bottom, 48);
+      // Under the mouse and for a screen reader.
+      expect(find.byTooltip('Reorder'), findsNWidgets(names(tester).length));
+      await unmount(tester);
+    });
+
     testWidgets('categories: Ctrl+Up moves a category and Save stores the '
         'order', (tester) async {
       final groceries = await t.categories.getCategoryById(

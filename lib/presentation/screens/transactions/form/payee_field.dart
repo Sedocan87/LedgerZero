@@ -60,6 +60,9 @@ class _PayeeFieldState extends ConsumerState<PayeeField> {
   /// A suggestion was taken while the field was being submitted.
   bool _selected = false;
 
+  /// Whether the last text had suggestions.
+  bool _hasOptions = false;
+
   static final _navigationKeys = {
     LogicalKeyboardKey.arrowUp,
     LogicalKeyboardKey.arrowDown,
@@ -89,24 +92,43 @@ class _PayeeFieldState extends ConsumerState<PayeeField> {
       displayStringForOption: (option) => option.name,
       optionsBuilder: (value) {
         final query = value.text.trim().toLowerCase();
-        if (query.isEmpty) {
-          return const Iterable<Payee>.empty();
-        }
-        return payees.where((p) => p.name.toLowerCase().contains(query));
+        final options = query.isEmpty
+            ? const <Payee>[]
+            : payees
+                  .where((p) => p.name.toLowerCase().contains(query))
+                  .toList();
+        _hasOptions = options.isNotEmpty;
+        return options;
       },
       onSelected: _onSelected,
       fieldViewBuilder: (context, textController, node, onFieldSubmitted) {
         // Sees the arrow keys before the suggestions' own shortcuts move
-        // the highlight; lets them through.
+        // the highlight, and lets them through. Except the first arrow
+        // down: the suggestions keep a highlight from the start (the first
+        // one, or wherever it was left before the text changed) that is
+        // not shown yet, and moving on from it would skip a suggestion.
+        // That press only shows the highlight, on the first suggestion.
         return Focus(
           canRequestFocus: false,
           skipTraversal: true,
-          onKeyEvent: (_, event) {
-            if (event is! KeyUpEvent &&
-                _navigationKeys.contains(event.logicalKey)) {
-              _navigated.value = true;
+          onKeyEvent: (node, event) {
+            if (event is KeyUpEvent ||
+                !_navigationKeys.contains(event.logicalKey)) {
+              return KeyEventResult.ignored;
             }
-            return KeyEventResult.ignored;
+            final first =
+                !_navigated.value &&
+                _hasOptions &&
+                event.logicalKey == LogicalKeyboardKey.arrowDown;
+            _navigated.value = true;
+            if (!first) {
+              return KeyEventResult.ignored;
+            }
+            Actions.maybeInvoke(
+              node.context!,
+              const AutocompleteFirstOptionIntent(),
+            );
+            return KeyEventResult.handled;
           },
           child: AppTextField(
             key: const Key('payee_field'),
