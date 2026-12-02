@@ -2,15 +2,124 @@
 
 This document outlines the platform-specific implementations, configurations, and behaviors for LedgerZero. v1 supports **Android** only.
 
-## Responsive Design & Adaptivity
+## Large screens: tablets, foldables, split screen
 
-### Orientation & Layout
-- **Phones**: Screens use scrollable layouts (`SingleChildScrollView`, lists) to adapt to portrait and landscape orientations.
-- **Tablets / split screen**: `BudgetScreen`, `AccountsScreen`, `PayeesScreen` and `PayeeDetailScreen` limit their content to a maximum width of **800 logical pixels** (`ConstrainedBox`) to stay readable on wide screens.
+Added 2026-12-02 on `feat/adaptive-layout`, for Google Play's adaptive
+quality standard (Tier 3 "adaptive ready" is mandatory for new apps and
+updates from April 2027; Tier 2 earns the large-screen badge). The method
+and the store's rules are written up in `../AdaptiveAppKit` (next to this
+repository).
 
-### Adaptive Widgets
+Nothing locks the orientation or blocks resizing, and the Android activity
+is not recreated on rotate, fold or resize (`configChanges` in the
+manifest), so the work is layout and input.
+
+### The rules every screen follows
+
+- **Layout follows the space a widget gets**, measured where it is
+  (`LayoutBuilder`), never the device, the platform or the orientation.
+  Width classes (`WindowWidth`, `lib/presentation/widgets/common/adaptive.dart`):
+  compact below 600 dp, medium 600 to 839, expanded from 840.
+- **Navigation**: the five tabs are the bottom bar below 600 dp and a
+  navigation rail at the start side from 600 dp
+  (`ScaffoldWithNavBar`). The page keeps its State when the window crosses
+  600 dp: one tree in both layouts, the page under a key, only the bar
+  switching. With the rail the tab page receives the bottom inset, so tab
+  lists add `.plusSafeBottom(context)` to their padding.
+- **Content width**: one column of at most `kContentMaxWidth` (800 dp),
+  centered. A scroll view takes the gutter into its padding
+  (`ContentWidthBuilder`), so the gutters scroll and the scrollbar stays at
+  the window's edge; content that does not scroll uses `ContentWidth`.
+  A tab's app bar lines up with the column (`ContentAlignedAppBar`), a
+  floating action button sits at the column's corner
+  (`ContentEndFloatFabLocation`). Deliberate exceptions: Reports is 860
+  (`kReportsMaxWidth`); onboarding, the lock screen and the YNAB import's
+  steps are narrower (560 / 400); empty states keep their 300 to 360.
+- **Dialogs** are capped at 560 dp in the theme; long ones are
+  `scrollable`. **Snack bars** are 560 dp wide from 600 dp (`WindowTheme`).
+  Bottom sheets keep Material's 640 dp.
+- **Short windows** (a phone in landscape, 780 x 360; a small split-screen
+  window, 400 x 320): everything scrolls instead of overflowing. The
+  account page lets its chart scroll away when the rows would get less
+  than 180 dp; the pairing QR code is always whole on screen and moves
+  beside or above the text.
+- **Below 600 dp the app looks as before.** Checked by rendering 31
+  screens at 360 x 780 and 30 at 400 x 320 before and after: 55 of 61
+  images are identical pixel for pixel; of the other six, three only show
+  the two legs of a same-day demo transfer in the other order, two show a
+  scheduled row that now ellipsizes instead of overflowing, and one shows
+  the YNAB start page that no longer overflows at 400 x 320. Known small
+  differences that those captures do not show are listed below.
+- Mouse and keyboard: see [ACCESSIBILITY.md](ACCESSIBILITY.md#keyboard-and-focus).
+
+### Visible on a phone
+
+- Hover, focus and splash highlights now show on the amount calculator's
+  keys and on the income line of the To Be Budgeted block (they were
+  painted under an opaque background).
+- Colour swatches in the account form are 48 dp targets with a focus ring:
+  each sits 4 dp further in, the row is 8 dp taller.
+- The full-screen forms and the account page end their scroll above the
+  system navigation bar instead of under it.
+- On an account page with a card payment block and very little height the
+  header scrolls away with the rows.
+- The filter sheet and the payee picker stay above the on-screen keyboard.
+- After the app lock is passed, the keyboard focus returns to where it
+  was (a text field that was being edited shows the keyboard again).
+- Esc on a hardware keyboard at a tab's first page does nothing (Android
+  used to turn it into Back, which left the app).
+- Enter in Quick add (hardware keyboard), in the payee rename field and in
+  the rule condition dialog submits.
+
+### Not done
+
+- **List + detail** (two panes on expanded widths). Candidates are
+  Accounts -> account page and Transactions -> edit; both detail routes sit
+  on the root navigator and would move into their branch
+  (`StatefulShellRoute` with `navigatorContainerBuilder`, available in the
+  pinned go_router 17.5).
+- **iOS** (not shipped in v1): iPhone Duo and iPad were not looked at.
+- **Store screenshots** for foldables and tablets.
+- Tier 1 (tabletop posture, multi-instance) and content zoom.
+- A second column on wide windows for Home, Budget or Reports.
+
+### What was verified, and how
+
+- `flutter analyze`: no issues. `flutter test`: 2,453 tests pass (2,097
+  before), among them 23 `adaptive_*_test.dart` files that pump every
+  changed screen at 360 x 780, 780 x 360, 400 x 320, 802 x 802,
+  1024 x 768 and 1280 x 800, check the cap and centering, resize in the
+  middle (same State, scroll offset and typed text), 200 % text, right
+  click, the menu key, Delete on a row, keyboard reordering and Esc.
+- Rendered and looked at: every tab and 26 further screens at 1280 x 800,
+  1024 x 768, 1024 x 640, 802 x 802, 800 x 1280 and 780 x 360
+  (`test/tool/adaptive_shots_test.dart`, see [TESTING.md](TESTING.md)).
+- **Not run on any Android device or emulator**, and not on a simulator.
+
+### Still needs a device
+
+- [ ] Android tablet and foldable (1:1 and 4:3): rail from 600 dp; fold,
+      unfold, rotate and split screen keep the open screen, its scroll
+      position, typed text and an open sheet; nothing overflows in a small
+      window; the rail under a status bar, a cutout and 3-button
+      navigation in landscape.
+- [ ] Hardware keyboard and mouse: Tab reaches every control with a
+      visible focus; Esc goes back and asks before discarding; Esc on the
+      lock screen does nothing to the app below; Ctrl+1 to Ctrl+5; right
+      click on a transaction and a budget row; Delete on a transaction;
+      Alt + arrows in the reorder lists; Enter in Quick add does not fire
+      from the on-screen keyboard.
+- [ ] Mouse: dragging To Be Budgeted onto a budget row, dragging a
+      reorder handle, dragging the CSV preview table sideways.
+- [ ] Wi-Fi pairing: the smaller QR code of a short window (184 to 224 dp)
+      still scans from the other phone; the scanner's camera view on a
+      tablet and in split screen.
+- [ ] The app lock in split screen (locks when hidden, not when only
+      unfocused).
+
+### Adaptive widgets
 - The app uses Material Design 3 widgets.
-- **Font Scaling**: Text-heavy areas use scrollable containers so larger system text sizes do not break the layout. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
+- **Font scaling**: text-heavy areas use scrollable containers so larger system text sizes do not break the layout. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## Locale, language and currency
 

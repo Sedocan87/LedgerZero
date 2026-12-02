@@ -104,6 +104,11 @@ Material icons; prefer it over `Icons.*` for concepts it covers.
 | `EmptyState` | Empty list/screen with title, description, optional icon and action. |
 | `OfflineIndicator` | Small "Offline mode" chip in the tab shell, shown only while a network sync provider (Wi-Fi sync) is configured and there is no network. |
 | `SettingsAction` | The app bar button that opens Settings; every tab's app bar carries it. |
+| `ContentWidthBuilder` / `ContentWidth` (`adaptive.dart`) | The centered column of at most `kContentMaxWidth` (800 dp): the builder hands a scroll view its gutter for the padding; `ContentWidth` centers content that does not scroll. |
+| `ContentAlignedAppBar`, `ContentEndFloatFabLocation` (`adaptive.dart`) | A tab's app bar and a floating action button in line with that column on wide windows. |
+| `WindowWidth` (`adaptive.dart`) | The width class of the window or of a pane: compact, medium (from 600 dp), expanded (from 840 dp). |
+| `plusSafeBottom` (`safe_bottom.dart`) | Adds the system navigation bar's inset to a scroll view's explicit bottom padding. |
+| `ContextMenuKeys`, `ReorderHandle` | The menu key for a row's long-press action; the drag handle of a reorderable row for touch, mouse and keyboard. |
 
 Other shared widgets: pickers in `lib/presentation/widgets/pickers/`
 (account, category, payee), recurrence selector in
@@ -111,7 +116,12 @@ Other shared widgets: pickers in `lib/presentation/widgets/pickers/`
 `lib/presentation/widgets/charts/`.
 
 Screens use a plain Material `AppBar`; there is no app-specific app bar
-widget.
+widget. The five tabs wrap theirs in `ContentAlignedAppBar`.
+
+A new screen puts its list or form into `ContentWidthBuilder` (see
+[PLATFORM_SPECIFICS.md](PLATFORM_SPECIFICS.md#large-screens-tablets-foldables-split-screen))
+and gets an `adaptive_*_test.dart` at the sizes of
+`test/helpers/window_size.dart`.
 
 ## Lists
 

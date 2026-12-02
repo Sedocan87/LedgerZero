@@ -100,6 +100,19 @@ A fourth audit (seven reviewers: budget, ledger, import/export/reports, sync/bac
 
 Not done in this pass: encryption of sync and backup files off the UI isolate (needs a measurement on a phone), a per-revision cache for the budget recompute, and YNAB "Starting Balance" rows showing as first-month income in reports (balances and To Be Budgeted are correct).
 
+## Large screens: tablets and foldables (2026-12-02)
+
+For Google Play's adaptive quality standard (Tier 3 mandatory for new apps and updates from April 2027, Tier 2 for the large-screen badge). On branch `feat/adaptive-layout`; details, what is visible on a phone and the device checklist are in [docs/PLATFORM_SPECIFICS.md](docs/PLATFORM_SPECIFICS.md#large-screens-tablets-foldables-split-screen).
+
+- [x] Navigation rail from 600 dp, the bottom bar below; the page keeps its state across the switch.
+- [x] Every screen is one centered column of at most 800 dp (Reports 860) and scrolls on short and small windows; dialogs and snack bars keep a sensible width.
+- [x] Mouse and keyboard: right click and the menu key for the long-press actions, Delete on a transaction, keyboard and mouse reordering, Esc goes back through the unsaved-changes guards and never under the app lock, Ctrl+1 to 5 for the tabs.
+- [x] Tests at phone, landscape, split-screen, foldable and tablet sizes; the real screens rendered at those sizes and looked at.
+- [ ] A run on an Android tablet or foldable (emulator or device), with a hardware keyboard and a mouse: nothing was run on a device.
+- [ ] Foldable and tablet store screenshots (required with the listing from April 2027).
+- [ ] List + detail for Accounts on expanded widths (left out of the first pass).
+- [ ] iOS (iPhone Duo, iPad): out of scope while v1 is Android only.
+
 ## Phase 2: Design and UX (about 2–3 weeks)
 
 The app still looks like default Material 3 with a teal seed colour. The design is what makes people pay, so this phase matters as much as Phase 1.
