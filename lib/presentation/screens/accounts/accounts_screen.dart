@@ -12,6 +12,7 @@ import 'package:ledger_zero/presentation/widgets/common/app_loading_indicator.da
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/l10n/enum_labels.dart';
 import 'package:ledger_zero/presentation/screens/accounts/widgets/account_card.dart';
+import 'package:ledger_zero/presentation/screens/transactions/widgets/scroll_when_short.dart';
 import 'package:ledger_zero/presentation/widgets/common/amount_text.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ledger_zero/core/constants/dimensions.dart';
@@ -19,6 +20,8 @@ import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/screens/accounts/providers/account_sort_provider.dart';
 import 'package:ledger_zero/presentation/screens/accounts/providers/account_filter_provider.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_bar_title.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 
 /// Remembers that the hint above the partner's accounts was dismissed.
 const partnerAccountsHintKey = 'hint_partner_accounts_seen';
@@ -48,19 +51,23 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: l10n.accountSearchHint,
-                  border: InputBorder.none,
+            // Not wider than the list's column.
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: l10n.accountSearchHint,
+                    border: InputBorder.none,
+                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
+                  onChanged: (value) {
+                    ref
+                        .read(accountFilterProvider.notifier)
+                        .update((state) => state.copyWith(searchQuery: value));
+                  },
                 ),
-                style: Theme.of(context).textTheme.titleLarge,
-                onChanged: (value) {
-                  ref
-                      .read(accountFilterProvider.notifier)
-                      .update((state) => state.copyWith(searchQuery: value));
-                },
               )
             : AppBarTitle(l10n.accounts),
         actions: [
@@ -130,12 +137,14 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             if (_isSearching) {
               return Center(child: Text(l10n.noMatchingAccounts));
             }
-            return EmptyState(
-              icon: Icons.account_balance_wallet_outlined,
-              title: l10n.noAccountsYet,
-              description: l10n.createFirstAccountMessage,
-              actionLabel: l10n.createAccount,
-              onAction: () => context.push('/accounts/add?first=1'),
+            return ScrollWhenShort(
+              child: EmptyState(
+                icon: Icons.account_balance_wallet_outlined,
+                title: l10n.noAccountsYet,
+                description: l10n.createFirstAccountMessage,
+                actionLabel: l10n.createAccount,
+                onAction: () => context.push('/accounts/add?first=1'),
+              ),
             );
           }
           final showTotalBanner = accounts.length > 1;
@@ -176,43 +185,43 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               ),
           ];
 
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 800),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(0, AppSpacing.sm, 0, 88),
-                children: [
-                  if (showTotalBanner) _NetWorthBanner(accounts: accounts),
-                  for (final (key, label, group) in groups)
-                    if (group.isNotEmpty) ...[
-                      _GroupHeader(
-                        groupKey: key,
-                        label: label,
-                        accounts: group,
-                      ),
-                      ...rows(group),
-                    ],
-                  if (partners.isNotEmpty) ...[
-                    _GroupHeader(
-                      groupKey: 'partner',
-                      label: l10n.accountsPartnerSection,
-                      accounts: partners,
-                    ),
-                    OneTimeHintCard(
-                      prefsKey: partnerAccountsHintKey,
-                      text: l10n.hintPartnerAccounts,
-                      topic: HelpTopic.personal,
-                      margin: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        0,
-                        AppSpacing.md,
-                        AppSpacing.xs,
-                      ),
-                    ),
-                    ...rows(partners),
+          // The net worth and the rows share one centered column; the
+          // gutters scroll with it.
+          return ContentWidthBuilder(
+            builder: (context, gutter) => ListView(
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                AppSpacing.sm,
+                gutter,
+                88,
+              ).plusSafeBottom(context),
+              children: [
+                if (showTotalBanner) _NetWorthBanner(accounts: accounts),
+                for (final (key, label, group) in groups)
+                  if (group.isNotEmpty) ...[
+                    _GroupHeader(groupKey: key, label: label, accounts: group),
+                    ...rows(group),
                   ],
+                if (partners.isNotEmpty) ...[
+                  _GroupHeader(
+                    groupKey: 'partner',
+                    label: l10n.accountsPartnerSection,
+                    accounts: partners,
+                  ),
+                  OneTimeHintCard(
+                    prefsKey: partnerAccountsHintKey,
+                    text: l10n.hintPartnerAccounts,
+                    topic: HelpTopic.personal,
+                    margin: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                    ),
+                  ),
+                  ...rows(partners),
                 ],
-              ),
+              ],
             ),
           );
         },
@@ -223,6 +232,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           onRetry: () => ref.invalidate(accountsProvider),
         ),
       ),
+      floatingActionButtonLocation: const ContentEndFloatFabLocation(),
       floatingActionButton: FloatingActionButton(
         heroTag: 'accounts-fab',
         onPressed: () {

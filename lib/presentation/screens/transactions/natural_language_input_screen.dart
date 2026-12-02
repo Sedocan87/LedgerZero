@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ledger_zero/app/theme.dart';
@@ -19,9 +20,11 @@ import 'package:ledger_zero/presentation/providers/service_providers.dart';
 import 'package:ledger_zero/presentation/providers/settings_provider.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/transaction_dialogs.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/transaction_draft.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_button.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_card.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/services/nlp/transaction_parser.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 
@@ -223,6 +226,26 @@ class _NaturalLanguageInputScreenState
     }
   }
 
+  /// Enter on a hardware keyboard: creates the transaction, as the Create
+  /// button would (the phrase never needs a line break). The on-screen
+  /// keyboard's "Done" still only closes the keyboard.
+  Future<void> _createFromKeyboard() async {
+    if (_isSaving || _controller.text.trim().isEmpty) {
+      return;
+    }
+    await _flushParse();
+    // The Create button's condition: an amount and an open account.
+    final account = ref
+        .read(writableAccountsProvider)
+        .valueOrNull
+        ?.where((a) => a.id == _selectedAccount?.id)
+        .firstOrNull;
+    if (!mounted || _parsedTransaction?.amount == null || account == null) {
+      return;
+    }
+    await _createTransaction();
+  }
+
   /// Hands the parsed values to the full editor and replaces this screen,
   /// so going back from the editor does not return to stale quick-add text.
   Future<void> _editDetails() async {
@@ -325,115 +348,130 @@ class _NaturalLanguageInputScreenState
       ),
       // Scrolls so the preview and buttons stay reachable above the
       // keyboard on small phones.
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _controller,
-              onChanged: _onTextChanged,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: l10n.quickAddHint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                suffixIcon: _isParsing
-                    ? const Padding(
-                        padding: EdgeInsets.all(12.0),
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        tooltip: l10n.clear,
-                        onPressed: () {
-                          _controller.clear();
-                          _onTextChanged('');
-                        },
-                      ),
-              ),
-              maxLines: 3,
-              textInputAction: TextInputAction.done,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Account Selector
-            accountsAsync.when(
-              // Keyed by id: the accounts stream emits new instances (e.g.
-              // with the new balance right after saving), which must still
-              // match the selection.
-              data: (accounts) => DropdownButtonFormField<String>(
-                initialValue: selectedAccount?.id,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: l10n.account,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                ),
-                items: accounts
-                    .map(
-                      (account) => DropdownMenuItem(
-                        value: account.id,
-                        child: Text(
-                          account.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (id) {
-                  setState(() {
-                    _selectedAccount = accounts
-                        .where((a) => a.id == id)
-                        .firstOrNull;
-                  });
+      body: ContentWidthBuilder(
+        builder: (context, gutter) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.md + gutter,
+            AppSpacing.md,
+            AppSpacing.md + gutter,
+            AppSpacing.md,
+          ).plusSafeBottom(context),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.enter):
+                      _createFromKeyboard,
+                  const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                      _createFromKeyboard,
                 },
+                child: TextField(
+                  controller: _controller,
+                  onChanged: _onTextChanged,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: l10n.quickAddHint,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    suffixIcon: _isParsing
+                        ? const Padding(
+                            padding: EdgeInsets.all(12.0),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : IconButton(
+                            icon: const Icon(Icons.clear),
+                            tooltip: l10n.clear,
+                            onPressed: () {
+                              _controller.clear();
+                              _onTextChanged('');
+                            },
+                          ),
+                  ),
+                  maxLines: 3,
+                  textInputAction: TextInputAction.done,
+                ),
               ),
-              loading: () => const LinearProgressIndicator(),
-              error: (e, st) =>
-                  LoadErrorView(error: e, stackTrace: st, compact: true),
-            ),
-
-            const SizedBox(height: AppSpacing.md),
-
-            if (_parsedTransaction != null) ...[
-              _buildPreviewCard(_parsedTransaction!, selectedAccount),
               const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton.secondary(
-                      label: l10n.editDetails,
-                      onPressed: _editDetails,
-                      icon: Icons.edit,
+
+              // Account Selector
+              accountsAsync.when(
+                // Keyed by id: the accounts stream emits new instances (e.g.
+                // with the new balance right after saving), which must still
+                // match the selection.
+                data: (accounts) => DropdownButtonFormField<String>(
+                  initialValue: selectedAccount?.id,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.account,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: AppButton.primary(
-                      key: quickAddCreateKey,
-                      label: l10n.create,
-                      isLoading: _isSaving,
-                      onPressed:
-                          (_parsedTransaction!.amount != null &&
-                              selectedAccount != null &&
-                              !_isSaving)
-                          ? _createTransaction
-                          : null,
-                      icon: Icons.check,
-                    ),
-                  ),
-                ],
+                  items: accounts
+                      .map(
+                        (account) => DropdownMenuItem(
+                          value: account.id,
+                          child: Text(
+                            account.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) {
+                    setState(() {
+                      _selectedAccount = accounts
+                          .where((a) => a.id == id)
+                          .firstOrNull;
+                    });
+                  },
+                ),
+                loading: () => const LinearProgressIndicator(),
+                error: (e, st) =>
+                    LoadErrorView(error: e, stackTrace: st, compact: true),
               ),
+
+              const SizedBox(height: AppSpacing.md),
+
+              if (_parsedTransaction != null) ...[
+                _buildPreviewCard(_parsedTransaction!, selectedAccount),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton.secondary(
+                        label: l10n.editDetails,
+                        onPressed: _editDetails,
+                        icon: Icons.edit,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: AppButton.primary(
+                        key: quickAddCreateKey,
+                        label: l10n.create,
+                        isLoading: _isSaving,
+                        onPressed:
+                            (_parsedTransaction!.amount != null &&
+                                selectedAccount != null &&
+                                !_isSaving)
+                            ? _createTransaction
+                            : null,
+                        icon: Icons.check,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -8,8 +8,10 @@ import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/presentation/providers/service_providers.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/app_loading_indicator.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 
 final _reconcileAccountProvider = StreamProvider.family
     .autoDispose<Account?, String>((ref, id) {
@@ -90,6 +92,8 @@ class _ReconciliationScreenState extends ConsumerState<ReconciliationScreen> {
         final createAdjustment = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
+            // Scrolls on a short window.
+            scrollable: true,
             title: Text(l10n.discrepancyFound),
             content: Text(
               l10n.discrepancyMessage(
@@ -205,73 +209,80 @@ class _ReconciliationScreenState extends ConsumerState<ReconciliationScreen> {
         ? statement - clearedUpTo.value!
         : null;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _AmountRow(
-          key: const Key('reconcile.workingBalance'),
-          label: l10n.reconcileWorkingBalance,
-          value: money(account.balance),
-        ),
-        _AmountRow(
-          key: const Key('reconcile.clearedBalance'),
-          label: l10n.reconcileClearedBalance,
-          value: cleared.hasValue ? money(cleared.value!) : '…',
-        ),
-        const Divider(height: 24),
-        ListTile(
-          key: const Key('reconcile.date'),
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.event),
-          title: Text(l10n.reconcileStatementDate),
-          subtitle: Text(fmt.formatDate(_statementDate)),
-          onTap: _busy ? null : _pickDate,
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          key: const Key('reconcile.statementBalance'),
-          controller: _balanceController,
-          decoration: InputDecoration(
-            labelText: l10n.reconcileStatementBalance,
-            hintText: l10n.enterActualBalance,
-            border: const OutlineInputBorder(),
+    return ContentWidthBuilder(
+      builder: (context, gutter) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          16 + gutter,
+          16,
+          16 + gutter,
+          16,
+        ).plusSafeBottom(context),
+        children: [
+          _AmountRow(
+            key: const Key('reconcile.workingBalance'),
+            label: l10n.reconcileWorkingBalance,
+            value: money(account.balance),
           ),
-          keyboardType: const TextInputType.numberWithOptions(
-            decimal: true,
-            signed: true,
+          _AmountRow(
+            key: const Key('reconcile.clearedBalance'),
+            label: l10n.reconcileClearedBalance,
+            value: cleared.hasValue ? money(cleared.value!) : '…',
           ),
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 16),
-        _AmountRow(
-          key: const Key('reconcile.clearedUpTo'),
-          label: l10n.reconcileClearedUpToDate,
-          value: clearedUpTo.hasValue ? money(clearedUpTo.value!) : '…',
-        ),
-        _AmountRow(
-          key: const Key('reconcile.difference'),
-          label: l10n.reconcileDifference,
-          value: difference == null ? '-' : money(difference),
-          valueStyle: difference == null
-              ? null
-              : TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: difference == 0
-                      ? AppSemanticColors.of(context).success
-                      : theme.colorScheme.error,
-                ),
-        ),
-        const SizedBox(height: 16),
-        Text(l10n.reconcileExplanation, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 16),
-        FilledButton(
-          key: const Key('reconcile.confirm'),
-          onPressed: _busy || statement == null
-              ? null
-              : () => _reconcile(account),
-          child: Text(l10n.reconcile),
-        ),
-      ],
+          const Divider(height: 24),
+          ListTile(
+            key: const Key('reconcile.date'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.event),
+            title: Text(l10n.reconcileStatementDate),
+            subtitle: Text(fmt.formatDate(_statementDate)),
+            onTap: _busy ? null : _pickDate,
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('reconcile.statementBalance'),
+            controller: _balanceController,
+            decoration: InputDecoration(
+              labelText: l10n.reconcileStatementBalance,
+              hintText: l10n.enterActualBalance,
+              border: const OutlineInputBorder(),
+            ),
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: true,
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          _AmountRow(
+            key: const Key('reconcile.clearedUpTo'),
+            label: l10n.reconcileClearedUpToDate,
+            value: clearedUpTo.hasValue ? money(clearedUpTo.value!) : '…',
+          ),
+          _AmountRow(
+            key: const Key('reconcile.difference'),
+            label: l10n.reconcileDifference,
+            value: difference == null ? '-' : money(difference),
+            valueStyle: difference == null
+                ? null
+                : TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: difference == 0
+                        ? AppSemanticColors.of(context).success
+                        : theme.colorScheme.error,
+                  ),
+          ),
+          const SizedBox(height: 16),
+          Text(l10n.reconcileExplanation, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('reconcile.confirm'),
+            onPressed: _busy || statement == null
+                ? null
+                : () => _reconcile(account),
+            child: Text(l10n.reconcile),
+          ),
+        ],
+      ),
     );
   }
 }

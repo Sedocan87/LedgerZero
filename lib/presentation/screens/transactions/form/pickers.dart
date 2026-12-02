@@ -8,6 +8,7 @@ import 'package:ledger_zero/domain/entities/payee.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/l10n/enum_labels.dart';
 import 'package:ledger_zero/presentation/providers/data_providers.dart';
+import 'package:ledger_zero/presentation/widgets/pickers/picker_sheet_layout.dart';
 
 /// Key of the search field in every searchable picker sheet.
 const pickerSearchFieldKey = Key('picker_search_field');
@@ -115,107 +116,101 @@ class _SearchablePickerSheetState<T>
     final theme = Theme.of(context);
     final optionsAsync = widget.options(ref);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            key: pickerSearchFieldKey,
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: l10n.search,
-              prefixIcon: const Icon(Icons.search),
-              border: const OutlineInputBorder(),
-              isDense: true,
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.clear),
-                      tooltip: l10n.clear,
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
-            ),
-            textInputAction: TextInputAction.search,
-            onChanged: (value) =>
-                setState(() => _query = value.trim().toLowerCase()),
+    return PickerSheetLayout(
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: TextField(
+          key: pickerSearchFieldKey,
+          controller: _searchController,
+          decoration: InputDecoration(
+            hintText: l10n.search,
+            prefixIcon: const Icon(Icons.search),
+            border: const OutlineInputBorder(),
+            isDense: true,
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear),
+                    tooltip: l10n.clear,
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
           ),
+          textInputAction: TextInputAction.search,
+          onChanged: (value) =>
+              setState(() => _query = value.trim().toLowerCase()),
         ),
-        Expanded(
-          child: optionsAsync.when(
-            data: (all) {
-              final options = all.where(_matches).toList();
-              if (options.isEmpty) {
-                return ListView(
-                  controller: widget.scrollController,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        l10n.pickerNoMatches,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ),
-                  ],
-                );
+      ),
+      body: optionsAsync.when(
+        data: (all) {
+          final options = all.where(_matches).toList();
+          if (options.isEmpty) {
+            return ListView(
+              controller: widget.scrollController,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    l10n.pickerNoMatches,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            );
+          }
+          return ListView.builder(
+            controller: widget.scrollController,
+            itemCount: options.length,
+            itemBuilder: (context, index) {
+              final option = options[index];
+              final tile = ListTile(
+                key: option.key,
+                title: Text(option.label),
+                subtitle: option.subtitle == null
+                    ? null
+                    : Text(option.subtitle!),
+                leading: Icon(
+                  option.icon ?? widget.icon,
+                  color: option.iconColor?.call(Theme.of(context).brightness),
+                ),
+                onTap: () => Navigator.pop(context, option.value),
+              );
+              final section = option.section;
+              final startsSection =
+                  section != null &&
+                  (index == 0 || options[index - 1].section != section);
+              if (!startsSection) {
+                return tile;
               }
-              return ListView.builder(
-                controller: widget.scrollController,
-                itemCount: options.length,
-                itemBuilder: (context, index) {
-                  final option = options[index];
-                  final tile = ListTile(
-                    key: option.key,
-                    title: Text(option.label),
-                    subtitle: option.subtitle == null
-                        ? null
-                        : Text(option.subtitle!),
-                    leading: Icon(
-                      option.icon ?? widget.icon,
-                      color: option.iconColor?.call(
-                        Theme.of(context).brightness,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (index > 0) const Divider(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Text(
+                      section,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    onTap: () => Navigator.pop(context, option.value),
-                  );
-                  final section = option.section;
-                  final startsSection =
-                      section != null &&
-                      (index == 0 || options[index - 1].section != section);
-                  if (!startsSection) {
-                    return tile;
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (index > 0) const Divider(),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Text(
-                          section,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      tile,
-                    ],
-                  );
-                },
+                  ),
+                  tile,
+                ],
               );
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, stack) {
-              Logger.error('Picker options failed to load', err, stack);
-              return Center(child: Text(l10n.errorOccurred));
-            },
-          ),
-        ),
-      ],
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) {
+          Logger.error('Picker options failed to load', err, stack);
+          return Center(child: Text(l10n.errorOccurred));
+        },
+      ),
     );
   }
 }

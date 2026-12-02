@@ -314,8 +314,10 @@ void main() {
     expect(loaded(), 50);
 
     final more = find.byKey(const Key('account.transactions.more'));
+    // The rows are a sliver of the screen's one scroll view (the chart
+    // above them scrolls away on short windows).
     final list = find.descendant(
-      of: find.byType(TransactionList),
+      of: find.byType(AccountDetailScreen),
       matching: find.byType(Scrollable),
     );
     // Scrolled to the end of the loaded page, the next one is requested.

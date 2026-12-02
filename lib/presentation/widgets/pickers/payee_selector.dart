@@ -7,6 +7,7 @@ import 'package:ledger_zero/domain/entities/payee.dart';
 import 'package:ledger_zero/presentation/providers/data_providers.dart';
 import 'package:ledger_zero/services/nlp/payee_matcher.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/pickers/picker_sheet_layout.dart';
 
 class PayeeSelector extends ConsumerStatefulWidget {
   final ValueChanged<Payee> onSelected;
@@ -25,8 +26,17 @@ class PayeeSelector extends ConsumerStatefulWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (_) =>
-          PayeeSelector(onSelected: onSelected, initialQuery: initialQuery),
+      // Above the keyboard (the search field takes focus at once), so the
+      // field stays in sight on a short window.
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: PayeeSelector(
+          onSelected: onSelected,
+          initialQuery: initialQuery,
+        ),
+      ),
     );
   }
 }
@@ -111,53 +121,53 @@ class _PayeeSelectorState extends ConsumerState<PayeeSelector> {
       initialChildSize: 0.7,
       minChildSize: 0.5,
       maxChildSize: 0.9,
-      builder: (context, scrollController) => Column(
-        children: [
-          // Header
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              AppLocalizations.of(context)!.pickerSelectPayee,
-              style: theme.textTheme.titleLarge,
-            ),
-          ),
-
-          // Search field
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!.searchPayees,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        tooltip: AppLocalizations.of(context)!.clearSearch,
-                        onPressed: () {
-                          _searchController.clear();
-                          _onSearchChanged('');
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+      builder: (context, scrollController) => PickerSheetLayout(
+        header: Column(
+          children: [
+            // Header
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Text(
+                AppLocalizations.of(context)!.pickerSelectPayee,
+                style: theme.textTheme.titleLarge,
               ),
-              onChanged: _onSearchChanged,
             ),
-          ),
 
-          const SizedBox(height: 8),
+            // Search field
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: AppLocalizations.of(context)!.searchPayees,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          tooltip: AppLocalizations.of(context)!.clearSearch,
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                        )
+                      : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onChanged: _onSearchChanged,
+              ),
+            ),
 
-          // Results
-          Expanded(
-            child: _isSearching
-                ? const Center(child: CircularProgressIndicator())
-                : _buildResultsList(payeesAsync, scrollController),
-          ),
-        ],
+            const SizedBox(height: 8),
+          ],
+        ),
+
+        // Results
+        body: _isSearching
+            ? const Center(child: CircularProgressIndicator())
+            : _buildResultsList(payeesAsync, scrollController),
       ),
     );
   }

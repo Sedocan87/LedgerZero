@@ -25,8 +25,10 @@ import 'package:ledger_zero/presentation/screens/transactions/form/transaction_d
 import 'package:ledger_zero/presentation/screens/transactions/form/transaction_form_body.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/transaction_form_controller.dart';
 import 'package:ledger_zero/presentation/screens/transactions/transaction_tutorial_manager.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/error_view.dart';
 import 'package:ledger_zero/presentation/widgets/common/load_error_view.dart';
+import 'package:ledger_zero/presentation/widgets/common/safe_bottom.dart';
 import 'package:ledger_zero/presentation/widgets/common/unsaved_changes_guard.dart';
 import 'package:uuid/uuid.dart';
 
@@ -643,48 +645,60 @@ class _AddEditTransactionScreenState
             )
           : Form(
               key: _formKey,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_draftRestored)
-                      Card(
-                        key: const Key('transaction.draftRestored'),
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        child: ListTile(
-                          leading: const Icon(Icons.restore),
-                          title: Text(l10n.draftRestored),
-                          trailing: TextButton(
-                            key: const Key('transaction.discardDraft'),
-                            onPressed: _discardRestoredDraft,
-                            child: Text(l10n.discard),
+              // A centered column on wide windows; the gutters scroll too.
+              child: ContentWidthBuilder(
+                builder: (context, gutter) => SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    16 + gutter,
+                    16,
+                    16 + gutter,
+                    16,
+                  ).plusSafeBottom(context),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_draftRestored)
+                        Card(
+                          key: const Key('transaction.draftRestored'),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.secondaryContainer,
+                          child: ListTile(
+                            leading: const Icon(Icons.restore),
+                            title: Text(l10n.draftRestored),
+                            trailing: TextButton(
+                              key: const Key('transaction.discardDraft'),
+                              onPressed: _discardRestoredDraft,
+                              child: Text(l10n.discard),
+                            ),
                           ),
                         ),
-                      ),
-                    if (_readOnly)
-                      Card(
-                        key: const Key('transaction.partnerNotice'),
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        child: ListTile(
-                          leading: const Icon(Icons.lock_person_outlined),
-                          title: Text(l10n.txPartnerAccount),
+                      if (_readOnly)
+                        Card(
+                          key: const Key('transaction.partnerNotice'),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.secondaryContainer,
+                          child: ListTile(
+                            leading: const Icon(Icons.lock_person_outlined),
+                            title: Text(l10n.txPartnerAccount),
+                          ),
+                        ),
+                      AbsorbPointer(
+                        absorbing: _readOnly,
+                        child: TransactionFormBody(
+                          controller: _form,
+                          tutorialKeys: _tutorialKeys,
+                          payeeFocus: _payeeFocus,
+                          onSubmit: _submit,
+                          onPayeeSelected: _onPayeeSelected,
+                          onSaveAndAddAnother: _isEditing
+                              ? null
+                              : () => _submit(popAfterSave: false),
                         ),
                       ),
-                    AbsorbPointer(
-                      absorbing: _readOnly,
-                      child: TransactionFormBody(
-                        controller: _form,
-                        tutorialKeys: _tutorialKeys,
-                        payeeFocus: _payeeFocus,
-                        onSubmit: _submit,
-                        onPayeeSelected: _onPayeeSelected,
-                        onSaveAndAddAnother: _isEditing
-                            ? null
-                            : () => _submit(popAfterSave: false),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
