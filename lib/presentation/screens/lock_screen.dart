@@ -71,6 +71,10 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
   static const int maxTransientFailures = 3;
 
+  /// The width of the lock screen's column on a wide window, like the
+  /// start-up error page.
+  static const double maxContentWidth = 400;
+
   /// The prompt is due but the app is not in the foreground.
   bool _promptOnResume = false;
 
@@ -252,22 +256,27 @@ class _LockScreenState extends ConsumerState<LockScreen>
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24.0),
-            child: switch (_phase) {
-              _Phase.starting => const CircularProgressIndicator(),
-              _Phase.locked => _buildLocked(l10n),
-              _Phase.damaged => _buildResetNeeded(
-                l10n,
-                l10n.lockScreenDatabaseDamaged,
-              ),
-              _Phase.tooOld => _buildResetNeeded(
-                l10n,
-                l10n.lockScreenDatabaseTooOld,
-              ),
-              _Phase.openError => _buildTransientError(
-                l10n,
-                l10n.lockScreenOpenError,
-              ),
-            },
+            // A narrow column on a wide window: the buttons stay button
+            // sized instead of running across a tablet.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: maxContentWidth),
+              child: switch (_phase) {
+                _Phase.starting => const CircularProgressIndicator(),
+                _Phase.locked => _buildLocked(l10n),
+                _Phase.damaged => _buildResetNeeded(
+                  l10n,
+                  l10n.lockScreenDatabaseDamaged,
+                ),
+                _Phase.tooOld => _buildResetNeeded(
+                  l10n,
+                  l10n.lockScreenDatabaseTooOld,
+                ),
+                _Phase.openError => _buildTransientError(
+                  l10n,
+                  l10n.lockScreenOpenError,
+                ),
+              },
+            ),
           ),
         ),
       ),

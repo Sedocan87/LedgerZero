@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/presentation/providers/pro_provider.dart';
 import 'package:ledger_zero/presentation/providers/review_provider.dart';
 import 'package:ledger_zero/presentation/providers/settings_defaults_guard.dart';
+import 'package:ledger_zero/app/app_frame.dart';
 import 'package:ledger_zero/app/theme.dart';
 import 'package:ledger_zero/core/config/app_config.dart';
 import 'package:ledger_zero/presentation/providers/auth_provider.dart';
@@ -22,8 +23,6 @@ import 'package:ledger_zero/presentation/providers/notification_capture_provider
 import 'package:ledger_zero/presentation/providers/notification_providers.dart';
 import 'package:ledger_zero/presentation/providers/sync/sync_state.dart';
 import 'package:ledger_zero/presentation/providers/sync_providers.dart';
-import 'package:ledger_zero/presentation/widgets/security/lock_overlay.dart';
-import 'package:ledger_zero/presentation/widgets/security/privacy_shield.dart';
 import 'package:ledger_zero/core/utils/logger.dart';
 import 'package:ledger_zero/domain/repositories/category_repository.dart'
     show cardPaymentHealStamp;
@@ -283,9 +282,8 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       locale: ref.watch(appLocaleProvider),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => PrivacyShield(
-        child: LockOverlay(child: child ?? const SizedBox.shrink()),
-      ),
+      builder: (context, child) =>
+          AppFrame(router: router, child: child ?? const SizedBox.shrink()),
     );
   }
 }

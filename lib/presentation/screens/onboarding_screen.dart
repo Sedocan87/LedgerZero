@@ -3,6 +3,7 @@ import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ledger_zero/presentation/screens/onboarding/onboarding_slides.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -55,40 +56,50 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 children: _slides,
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Page indicator placeholder
-                  Row(
-                    children: List.generate(
-                      _slides.length,
-                      (index) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        margin: const EdgeInsets.only(right: 8),
-                        width: _currentPage == index ? 24 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          color: _currentPage == index
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHighest,
+            // In line with the slides' column on a wide window.
+            ContentWidth(
+              maxWidth: kOnboardingMaxWidth + 2 * 24,
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Page indicator placeholder
+                    Row(
+                      children: List.generate(
+                        _slides.length,
+                        (index) => AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          margin: const EdgeInsets.only(right: 8),
+                          width: _currentPage == index ? 24 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4),
+                            color: _currentPage == index
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerHighest,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  ElevatedButton(
-                    onPressed: _onNext,
-                    child: Text(
-                      _currentPage == _slides.length - 1
-                          ? AppLocalizations.of(context)!.getStarted
-                          : AppLocalizations.of(context)!.next,
+                    // With very large text on a narrow window the label
+                    // wraps instead of overflowing.
+                    Flexible(
+                      child: ElevatedButton(
+                        onPressed: _onNext,
+                        child: Text(
+                          _currentPage == _slides.length - 1
+                              ? AppLocalizations.of(context)!.getStarted
+                              : AppLocalizations.of(context)!.next,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],

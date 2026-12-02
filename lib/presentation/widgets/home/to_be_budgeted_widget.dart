@@ -151,69 +151,79 @@ class _ToBeBudgetedWidgetState extends ConsumerState<ToBeBudgetedWidget> {
           child: Semantics(
             value: paged ? l10n.homeBalancePage(index + 1, pages.length) : null,
             onTapHint: paged ? l10n.homeBalanceNext : null,
-            child: GestureDetector(
-              onTap: paged ? () => _showNext(pages, index) : null,
-              // The same tonal block as To Be Budgeted on the Budget tab.
-              child: Container(
-                width: double.infinity,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Every page has the same layout: an invisible stand-in
-                    // gives the page view its height (it follows the text
-                    // scale) without duplicating any text.
-                    Stack(
-                      children: [
-                        const Visibility(
-                          visible: false,
-                          maintainSize: true,
-                          maintainAnimation: true,
-                          maintainState: true,
-                          child: _BalanceContent.sizer(),
-                        ),
-                        Positioned.fill(
-                          child: PageView(
-                            controller: _controller,
-                            onPageChanged: (i) => _onPageChanged(pages, i),
-                            children: contents,
-                          ),
-                        ),
-                      ],
+            // The same tonal block as To Be Budgeted on the Budget tab.
+            child: Container(
+              width: double.infinity,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              // An ink well, not a bare gesture detector: it takes the
+              // keyboard focus (Enter and Space show the next total) and
+              // shows hover and focus over the block, which clips it.
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: paged ? () => _showNext(pages, index) : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.md,
                     ),
-                    if (paged) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      ExcludeSemantics(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Every page has the same layout: an invisible stand-in
+                        // gives the page view its height (it follows the text
+                        // scale) without duplicating any text.
+                        Stack(
                           children: [
-                            for (var i = 0; i < pages.length; i++)
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                ),
-                                width: i == index ? 18 : 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: scheme.onSurfaceVariant.withValues(
-                                    alpha: i == index ? 0.9 : 0.35,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.full,
-                                  ),
-                                ),
+                            const Visibility(
+                              visible: false,
+                              maintainSize: true,
+                              maintainAnimation: true,
+                              maintainState: true,
+                              child: _BalanceContent.sizer(),
+                            ),
+                            Positioned.fill(
+                              child: PageView(
+                                controller: _controller,
+                                onPageChanged: (i) => _onPageChanged(pages, i),
+                                children: contents,
                               ),
+                            ),
                           ],
                         ),
-                      ),
-                    ],
-                  ],
+                        if (paged) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          ExcludeSemantics(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                for (var i = 0; i < pages.length; i++)
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    width: i == index ? 18 : 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: scheme.onSurfaceVariant.withValues(
+                                        alpha: i == index ? 0.9 : 0.35,
+                                      ),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.full,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -294,28 +304,38 @@ class _BalanceContent extends StatelessWidget {
           else
             labelText,
           const SizedBox(height: 2),
-          Row(
-            children: [
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: amount == null
-                      ? Text(label, style: amountStyle)
-                      : AmountText(
-                          amount!,
-                          currencyCode: currencyCode,
-                          amountContext: amountContext,
-                          maxLines: 1,
-                          style: amountStyle,
-                        ),
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: amount == null
+                        ? Text(label, style: amountStyle)
+                        : AmountText(
+                            amount!,
+                            currencyCode: currencyCode,
+                            amountContext: amountContext,
+                            maxLines: 1,
+                            style: amountStyle,
+                          ),
+                  ),
                 ),
-              ),
-              if (status case final status?) ...[
-                const SizedBox(width: 10),
-                status,
+                if (status case final status?) ...[
+                  const SizedBox(width: 10),
+                  // At most half the row: with very large text on a narrow
+                  // window the chip shrinks instead of overflowing; where
+                  // it fits it is drawn as it is.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth / 2,
+                    ),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: status),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),

@@ -1,5 +1,50 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
+
+/// The width of the onboarding's column on a wide window: its slides, the
+/// row with the dots and "Next" below them, and the security step. Short
+/// centered paragraphs read better at about a dialog's width than at the
+/// full content width.
+const double kOnboardingMaxWidth = 560;
+
+/// One slide: centered in the page, at most [kOnboardingMaxWidth] wide,
+/// scrolling when the window is too short for it (a phone in landscape, a
+/// small split-screen window, large text).
+class _Slide extends StatelessWidget {
+  const _Slide({required this.child});
+
+  final Widget child;
+
+  static const double _padding = 32;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        primary: false,
+        padding: EdgeInsets.symmetric(
+          horizontal:
+              _padding +
+              contentGutter(
+                constraints.maxWidth - 2 * _padding,
+                maxWidth: kOnboardingMaxWidth,
+              ),
+          vertical: _padding,
+        ),
+        child: ConstrainedBox(
+          // As tall as the page, so a slide that fits stays centered.
+          constraints: BoxConstraints(
+            minHeight: math.max(0, constraints.maxHeight - 2 * _padding),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
 
 class WelcomeSlide extends StatelessWidget {
   const WelcomeSlide({super.key});
@@ -7,8 +52,7 @@ class WelcomeSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.all(32.0),
+    return _Slide(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -52,8 +96,7 @@ class BenefitsSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.all(32.0),
+    return _Slide(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -126,8 +169,7 @@ class PrivacySlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.all(32.0),
+    return _Slide(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

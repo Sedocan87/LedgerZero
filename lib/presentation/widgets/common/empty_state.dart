@@ -22,8 +22,12 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Scrolls on a window too short for it (a phone in landscape, a small
+    // split-screen window). Where it fits, or inside a list that scrolls
+    // already, the scroll view takes no drags and looks as before.
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
+        primary: false,
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
