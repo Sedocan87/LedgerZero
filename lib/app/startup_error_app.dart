@@ -24,8 +24,10 @@ class StartupErrorApp extends StatelessWidget {
           final scheme = Theme.of(context).colorScheme;
           return Scaffold(
             body: SafeArea(
+              // Scrolls on a window too short for it (a phone in
+              // landscape with large text, a small split-screen window).
               child: Center(
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(32),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 400),

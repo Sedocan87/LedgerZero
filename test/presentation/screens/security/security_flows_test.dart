@@ -143,6 +143,10 @@ void main() {
       );
       expect(find.byKey(const Key('setup_data_loss_warning')), findsOneWidget);
 
+      // Below the fold on a short window: the step is one narrow,
+      // scrolling column.
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.pump();
       await tester.tap(find.text('Continue'));
       await waitUntil(tester, () => shows('first account'));
 
@@ -159,6 +163,8 @@ void main() {
       final container = await pumpApp(tester, const SecuritySetupScreen());
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.pump();
       await tester.tap(find.text('Continue'));
       await waitUntil(
         tester,
@@ -184,6 +190,8 @@ void main() {
       final container = await pumpApp(tester, const SecuritySetupScreen());
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.pump();
       await tester.tap(find.text('Continue'));
       await waitUntil(tester, () => shows('first account'));
       expect(container.read(authProvider).isOnboarded, isFalse);
@@ -201,6 +209,8 @@ void main() {
         }
         final container = await pumpApp(tester, const SecuritySetupScreen());
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.pump();
         await tester.tap(find.text('Continue'));
         await waitUntil(tester, () => shows('first account'));
         final db = container.read(databaseProvider);
@@ -226,6 +236,8 @@ void main() {
       expect(toggle.value, isFalse);
       expect(toggle.onChanged, isNull);
 
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.pump();
       await tester.tap(find.text('Continue'));
       await waitUntil(tester, () => shows('first account'));
       expect(container.read(appLockEnabledProvider), isFalse);

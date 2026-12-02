@@ -23,6 +23,7 @@ import 'package:ledger_zero/presentation/screens/scheduled_transactions/schedule
 import 'package:ledger_zero/presentation/screens/settings/backup_screen.dart';
 import 'package:ledger_zero/presentation/screens/settings/settings_screen.dart';
 import 'package:ledger_zero/presentation/screens/settings/sync_settings_screen.dart';
+import 'package:ledger_zero/presentation/widgets/scaffold_with_navbar.dart';
 import 'package:ledger_zero/presentation/widgets/security/lock_overlay.dart';
 import 'package:ledger_zero/services/backup/backup_scheduler.dart';
 import 'package:ledger_zero/services/security/app_lock_authenticator.dart';
@@ -132,9 +133,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The tab shell underneath (at this 1200 dp window its tabs are the
+  // navigation rail; on a phone, the bottom bar).
   void expectHomeWithTabs() {
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(ScaffoldWithNavBar), findsOneWidget);
     expect(find.byType(SettingsScreen), findsNothing);
   }
 
@@ -258,7 +261,7 @@ void main() {
     final c = await pumpApp(tester);
     await tapNotification(tester, c, 'budget:c1');
     expect(find.byType(BudgetScreen), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(ScaffoldWithNavBar), findsOneWidget);
     await unmount(tester, c);
   });
 
