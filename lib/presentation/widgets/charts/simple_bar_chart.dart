@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ledger_zero/core/money/money.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
+import 'package:ledger_zero/presentation/widgets/charts/chart_height.dart';
 
 /// Bar chart of amounts (minor units) per label.
 ///
@@ -12,6 +13,8 @@ import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
 class SimpleBarChart extends ConsumerWidget {
   /// Label -> amount in minor units.
   final Map<String, int> data;
+
+  /// The height on a phone; a wider chart grows ([chartHeight]).
   final double height;
   final Color barColor;
   final Color labelColor;
@@ -72,7 +75,7 @@ class SimpleBarChart extends ConsumerWidget {
           label: l10n.chartBarSemantics(semanticDescription),
           excludeSemantics: true,
           child: SizedBox(
-            height: height,
+            height: chartHeight(context, constraints.maxWidth, base: height),
             width: constraints.maxWidth,
             child: RepaintBoundary(
               child: CustomPaint(

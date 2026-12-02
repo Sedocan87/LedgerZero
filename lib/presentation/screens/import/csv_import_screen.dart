@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:ledger_zero/presentation/widgets/help/info_button.dart';
 import 'package:ledger_zero/presentation/widgets/help/help_topics.dart';
@@ -16,6 +17,7 @@ import 'package:ledger_zero/services/csv/csv_date_formats.dart';
 import 'package:ledger_zero/services/csv/csv_import_service.dart';
 import 'package:ledger_zero/services/import/import_undo_service.dart';
 import 'package:ledger_zero/presentation/screens/import/import_undo_dialog.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/domain/entities/import_profile.dart';
 import 'package:ledger_zero/domain/models/import_transaction.dart';
 import 'package:ledger_zero/services/security/external_ui_guard.dart';
@@ -361,6 +363,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                           },
                           trailing: IconButton(
                             icon: const Icon(Icons.delete),
+                            tooltip: l10n.delete,
                             onPressed: () async {
                               final confirm = await showDialog<bool>(
                                 context: context,
@@ -435,30 +438,34 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildFileSelectionCard(theme, l10n),
-                  _buildUndoCard(l10n),
-                  if (_csvData != null) ...[
-                    const SizedBox(height: 16),
-                    _buildConfigurationCard(theme, l10n),
-                    const SizedBox(height: 16),
-                    _buildMappingCard(theme, l10n),
-                    const SizedBox(height: 16),
-                    _buildPreviewCard(theme, l10n),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _validateAndImport,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Text(l10n.continueToReview),
+          // The gutter is part of the scroll view's padding, so the whole
+          // width scrolls and the scrollbar stays at the window's edge.
+          : ContentWidthBuilder(
+              builder: (context, gutter) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(16 + gutter, 16, 16 + gutter, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildFileSelectionCard(theme, l10n),
+                    _buildUndoCard(l10n),
+                    if (_csvData != null) ...[
+                      const SizedBox(height: 16),
+                      _buildConfigurationCard(theme, l10n),
+                      const SizedBox(height: 16),
+                      _buildMappingCard(theme, l10n),
+                      const SizedBox(height: 16),
+                      _buildPreviewCard(theme, l10n),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed: _validateAndImport,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Text(l10n.continueToReview),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
     );
@@ -794,23 +801,31 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
           children: [
             Text(l10n.preview, style: theme.textTheme.titleLarge),
             const Divider(),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columns: _csvData!.headers
-                    .map((h) => DataColumn(label: Text(h)))
-                    .toList(),
-                rows: previewRows.map((row) {
-                  // Short rows are padded, long ones cut, so every row has
-                  // one cell per header.
-                  final cells = [
-                    for (var i = 0; i < _csvData!.headers.length; i++)
-                      i < row.length ? row[i].toString() : '',
-                  ];
-                  return DataRow(
-                    cells: cells.map((cell) => DataCell(Text(cell))).toList(),
-                  );
-                }).toList(),
+            // A table wider than the card scrolls sideways inside it, by
+            // touch and also by dragging with a mouse (a mouse wheel only
+            // scrolls the page).
+            ScrollConfiguration(
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  columns: _csvData!.headers
+                      .map((h) => DataColumn(label: Text(h)))
+                      .toList(),
+                  rows: previewRows.map((row) {
+                    // Short rows are padded, long ones cut, so every row has
+                    // one cell per header.
+                    final cells = [
+                      for (var i = 0; i < _csvData!.headers.length; i++)
+                        i < row.length ? row[i].toString() : '',
+                    ];
+                    return DataRow(
+                      cells: cells.map((cell) => DataCell(Text(cell))).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
           ],
@@ -886,6 +901,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.error),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -908,6 +924,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.warning),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1007,6 +1024,8 @@ class _DateFormatDialogState extends State<_DateFormatDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
+      // Scrolls on a short window with the keyboard up.
+      scrollable: true,
       title: Text(l10n.dateFormat),
       content: TextField(
         key: const Key('csv_custom_date_format'),

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:ledger_zero/core/money/money.dart';
 import 'package:ledger_zero/l10n/app_localizations.dart';
 import 'package:ledger_zero/presentation/providers/formatter_provider.dart';
+import 'package:ledger_zero/presentation/widgets/charts/chart_height.dart';
 import 'package:ledger_zero/presentation/widgets/charts/chart_palette.dart';
 
 /// Pie chart of the share of each amount (minor units) in the total.
@@ -13,6 +14,8 @@ import 'package:ledger_zero/presentation/widgets/charts/chart_palette.dart';
 class PieChart extends ConsumerWidget {
   /// Label -> amount in minor units.
   final Map<String, int> data;
+
+  /// The height on a phone; a wider chart grows ([chartHeight]).
   final double height;
 
   /// Slice colours; defaults to the theme's [ChartPalette.categorical].
@@ -79,64 +82,66 @@ class PieChart extends ConsumerWidget {
     return Semantics(
       label: l10n.chartPieSemantics(semanticDescription),
       excludeSemantics: true,
-      child: SizedBox(
-        height: height,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Chart
-            Expanded(
-              flex: 3,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: PieChartPainter(
-                    data: processedData,
-                    total: total,
-                    colors: colors,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SizedBox(
+          height: chartHeight(context, constraints.maxWidth, base: height),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Chart
+              Expanded(
+                flex: 3,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    size: Size.infinite,
+                    painter: PieChartPainter(
+                      data: processedData,
+                      total: total,
+                      colors: colors,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 16),
-            // Legend
-            Expanded(
-              flex: 2,
-              child: ListView.builder(
-                shrinkWrap: true,
-                physics: const ClampingScrollPhysics(),
-                itemCount: processedData.length,
-                itemBuilder: (context, index) {
-                  final entry = processedData[index];
-                  final percentage = percentOf(entry.value, total);
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2.0),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: colors[index % colors.length],
-                            shape: BoxShape.circle,
+              const SizedBox(width: 16),
+              // Legend
+              Expanded(
+                flex: 2,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  physics: const ClampingScrollPhysics(),
+                  itemCount: processedData.length,
+                  itemBuilder: (context, index) {
+                    final entry = processedData[index];
+                    final percentage = percentOf(entry.value, total);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2.0),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: colors[index % colors.length],
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '${entry.key}\n$percentage',
-                            style: TextStyle(color: labelColor, fontSize: 11),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 2,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${entry.key}\n$percentage',
+                              style: TextStyle(color: labelColor, fontSize: 11),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 2,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

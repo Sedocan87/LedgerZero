@@ -16,6 +16,7 @@ import 'package:ledger_zero/presentation/providers/repository_providers.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/picker_field.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/pickers.dart';
 import 'package:ledger_zero/presentation/screens/transactions/form/transaction_dialogs.dart';
+import 'package:ledger_zero/presentation/widgets/common/adaptive.dart';
 import 'package:ledger_zero/presentation/widgets/common/unsaved_changes_guard.dart';
 import 'package:ledger_zero/presentation/widgets/recurrence/recurrence_selector.dart';
 import 'package:uuid/uuid.dart';
@@ -278,175 +279,188 @@ class _AddEditScheduledTransactionScreenState
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // Direction (same choice as the transaction form); the amount
-            // is entered without a sign.
-            SegmentedButton<bool>(
-              key: scheduledDirectionKey,
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  label: SegmentLabel(l10n.outflow),
-                  icon: const Icon(Icons.remove_circle_outline),
+        // One scroll view whose fields all stay built: a field scrolled far
+        // out of a short window (or after a rotation) keeps what was typed
+        // in it. The gutter is part of the padding, so the whole width
+        // scrolls and the scrollbar stays at the window's edge.
+        child: ContentWidthBuilder(
+          builder: (context, gutter) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16 + gutter, 16, 16 + gutter, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Direction (same choice as the transaction form); the amount
+                // is entered without a sign.
+                SegmentedButton<bool>(
+                  key: scheduledDirectionKey,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: SegmentLabel(l10n.outflow),
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: SegmentLabel(l10n.inflow),
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                  selected: {_isInflow},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _isInflow = selection.first),
                 ),
-                ButtonSegment(
-                  value: true,
-                  label: SegmentLabel(l10n.inflow),
-                  icon: const Icon(Icons.add_circle_outline),
+                const SizedBox(height: 16),
+
+                // Amount
+                TextFormField(
+                  key: scheduledAmountFieldKey,
+                  initialValue: widget.transactionId == null && _amount == 0
+                      ? ''
+                      : fmt.formatAmountForInput(_amount),
+                  decoration: InputDecoration(labelText: l10n.amount),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: (value) {
+                    final amount = fmt.parseAmount(value);
+                    if (amount == null) {
+                      return l10n.invalidAmount;
+                    }
+                    if (amount == 0) {
+                      return l10n.amountMustNotBeZero;
+                    }
+                    return null;
+                  },
+                  onChanged: (value) => setState(() => _amountText = value),
+                  // A typed sign is ignored: the direction comes from the
+                  // Outflow | Inflow choice.
+                  onSaved: (value) =>
+                      _amount = (fmt.parseAmount(value) ?? 0).abs(),
+                ),
+                const SizedBox(height: 16),
+
+                // Account
+                PickerField(
+                  fieldKey: scheduledAccountFieldKey,
+                  label: l10n.account,
+                  text: accountNames[_accountId] ?? '',
+                  validator: (_) =>
+                      _accountId == null ? l10n.selectAccount : null,
+                  onTap: () async {
+                    final picked = await showAccountPicker(context);
+                    if (picked != null && mounted) {
+                      setState(() => _accountId = picked.id);
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Payee
+                PickerField(
+                  fieldKey: scheduledPayeeFieldKey,
+                  label: l10n.payee,
+                  text: payeeNames[_payeeId] ?? '',
+                  onClear: () => setState(() => _payeeId = null),
+                  onTap: () async {
+                    final picked = await showPayeePicker(context);
+                    if (picked != null && mounted) {
+                      setState(() => _payeeId = picked.id);
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Category
+                PickerField(
+                  fieldKey: scheduledCategoryFieldKey,
+                  label: l10n.category,
+                  text: categoryNames[_categoryId] ?? '',
+                  onClear: () => setState(() => _categoryId = null),
+                  onTap: () async {
+                    final picked = await showCategoryPicker(context);
+                    if (picked != null && mounted) {
+                      setState(() => _categoryId = picked.id);
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Memo
+                TextFormField(
+                  initialValue: _memo ?? '',
+                  decoration: InputDecoration(labelText: l10n.memo),
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (value) => setState(() => _memoText = value),
+                  onSaved: (value) {
+                    final memo = value?.trim() ?? '';
+                    _memo = memo.isEmpty ? null : memo;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Frequency & End Date
+                RecurrenceSelector(
+                  frequency: _frequency,
+                  onFrequencyChanged: (value) =>
+                      setState(() => _frequency = value),
+                  interval: _interval,
+                  onIntervalChanged: (value) =>
+                      setState(() => _interval = value),
+                  endDate: _endDate,
+                  onEndDateChanged: (value) => setState(() => _endDate = value),
+                  occurrenceCount: _occurrenceCount,
+                  onOccurrenceCountChanged: (value) =>
+                      setState(() => _occurrenceCount = value),
+                  nextDate: _nextDate,
+                ),
+                const SizedBox(height: 16),
+
+                // Next Date
+                ListTile(
+                  key: const Key('scheduled_next_date'),
+                  title: Text(l10n.nextDate),
+                  subtitle: Text(
+                    _finished
+                        ? l10n.scheduledFinishedPickNextDate
+                        : fmt.formatDate(_nextDate),
+                  ),
+                  trailing: const Icon(AppIcons.calendar),
+                  onTap: () async {
+                    final initial = CalendarDate.toLocalDay(_nextDate);
+                    final now = DateTime.now();
+                    var first = DateTime(now.year - 1, now.month, now.day);
+                    if (initial.isBefore(first)) {
+                      first = initial;
+                    }
+                    var last = DateTime(now.year + 5, now.month, now.day);
+                    if (initial.isAfter(last)) {
+                      last = initial;
+                    }
+                    final date = await showDatePicker(
+                      context: context,
+                      initialDate: initial,
+                      firstDate: first,
+                      lastDate: last,
+                    );
+                    if (date != null && mounted) {
+                      setState(() {
+                        _nextDate = CalendarDate.fromLocalPick(date);
+                        _anchorDay = _nextDate.day;
+                        _finished = false;
+                      });
+                    }
+                  },
+                ),
+
+                // Auto Approve
+                SwitchListTile(
+                  title: Text(l10n.autoApprove),
+                  value: _autoApprove,
+                  onChanged: (value) => setState(() => _autoApprove = value),
                 ),
               ],
-              selected: {_isInflow},
-              onSelectionChanged: (selection) =>
-                  setState(() => _isInflow = selection.first),
             ),
-            const SizedBox(height: 16),
-
-            // Amount
-            TextFormField(
-              key: scheduledAmountFieldKey,
-              initialValue: widget.transactionId == null && _amount == 0
-                  ? ''
-                  : fmt.formatAmountForInput(_amount),
-              decoration: InputDecoration(labelText: l10n.amount),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: (value) {
-                final amount = fmt.parseAmount(value);
-                if (amount == null) {
-                  return l10n.invalidAmount;
-                }
-                if (amount == 0) {
-                  return l10n.amountMustNotBeZero;
-                }
-                return null;
-              },
-              onChanged: (value) => setState(() => _amountText = value),
-              // A typed sign is ignored: the direction comes from the
-              // Outflow | Inflow choice.
-              onSaved: (value) => _amount = (fmt.parseAmount(value) ?? 0).abs(),
-            ),
-            const SizedBox(height: 16),
-
-            // Account
-            PickerField(
-              fieldKey: scheduledAccountFieldKey,
-              label: l10n.account,
-              text: accountNames[_accountId] ?? '',
-              validator: (_) => _accountId == null ? l10n.selectAccount : null,
-              onTap: () async {
-                final picked = await showAccountPicker(context);
-                if (picked != null && mounted) {
-                  setState(() => _accountId = picked.id);
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Payee
-            PickerField(
-              fieldKey: scheduledPayeeFieldKey,
-              label: l10n.payee,
-              text: payeeNames[_payeeId] ?? '',
-              onClear: () => setState(() => _payeeId = null),
-              onTap: () async {
-                final picked = await showPayeePicker(context);
-                if (picked != null && mounted) {
-                  setState(() => _payeeId = picked.id);
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Category
-            PickerField(
-              fieldKey: scheduledCategoryFieldKey,
-              label: l10n.category,
-              text: categoryNames[_categoryId] ?? '',
-              onClear: () => setState(() => _categoryId = null),
-              onTap: () async {
-                final picked = await showCategoryPicker(context);
-                if (picked != null && mounted) {
-                  setState(() => _categoryId = picked.id);
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Memo
-            TextFormField(
-              initialValue: _memo ?? '',
-              decoration: InputDecoration(labelText: l10n.memo),
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (value) => setState(() => _memoText = value),
-              onSaved: (value) {
-                final memo = value?.trim() ?? '';
-                _memo = memo.isEmpty ? null : memo;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Frequency & End Date
-            RecurrenceSelector(
-              frequency: _frequency,
-              onFrequencyChanged: (value) => setState(() => _frequency = value),
-              interval: _interval,
-              onIntervalChanged: (value) => setState(() => _interval = value),
-              endDate: _endDate,
-              onEndDateChanged: (value) => setState(() => _endDate = value),
-              occurrenceCount: _occurrenceCount,
-              onOccurrenceCountChanged: (value) =>
-                  setState(() => _occurrenceCount = value),
-              nextDate: _nextDate,
-            ),
-            const SizedBox(height: 16),
-
-            // Next Date
-            ListTile(
-              key: const Key('scheduled_next_date'),
-              title: Text(l10n.nextDate),
-              subtitle: Text(
-                _finished
-                    ? l10n.scheduledFinishedPickNextDate
-                    : fmt.formatDate(_nextDate),
-              ),
-              trailing: const Icon(AppIcons.calendar),
-              onTap: () async {
-                final initial = CalendarDate.toLocalDay(_nextDate);
-                final now = DateTime.now();
-                var first = DateTime(now.year - 1, now.month, now.day);
-                if (initial.isBefore(first)) {
-                  first = initial;
-                }
-                var last = DateTime(now.year + 5, now.month, now.day);
-                if (initial.isAfter(last)) {
-                  last = initial;
-                }
-                final date = await showDatePicker(
-                  context: context,
-                  initialDate: initial,
-                  firstDate: first,
-                  lastDate: last,
-                );
-                if (date != null && mounted) {
-                  setState(() {
-                    _nextDate = CalendarDate.fromLocalPick(date);
-                    _anchorDay = _nextDate.day;
-                    _finished = false;
-                  });
-                }
-              },
-            ),
-
-            // Auto Approve
-            SwitchListTile(
-              title: Text(l10n.autoApprove),
-              value: _autoApprove,
-              onChanged: (value) => setState(() => _autoApprove = value),
-            ),
-          ],
+          ),
         ),
       ),
     );
